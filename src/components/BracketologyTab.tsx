@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { CbbCompareCard } from "@/components/CbbCompareCard";
 import { TeamLogo } from "@/components/TeamLogo";
 import {
@@ -7,19 +8,18 @@ import {
   bestTeamByConference,
   draftSCurve,
   liveReserveCounts,
-  padAboveSlots,
   playInCap,
   recommendNewTeams,
   remainingAutoBidIds,
+  seedForFieldIndex,
   seedWorkingPool,
   snapshotFromAssignment,
   spotForTeam,
   spotLabel,
-  teamsAboveCurrent,
+  visibleFieldSlots,
 } from "@/lib/cbb-bracket";
 import { emptyMetrics, formatRecord, overallAverage, formatRank } from "@/lib/cbb-metrics";
 import {
-  COMPLETED_ABOVE,
   FIELD_SIZE,
   FIRST_FOUR_OUT,
   NEXT_FOUR_OUT,
@@ -32,10 +32,12 @@ import {
   atLargeBoardEnd,
   emptyDraft,
   nextScrubQuestion,
+  omitEliminatedFromDraft,
   remainingScrubCount,
   skipRemainingScrub,
   undoScrubChoice,
 } from "@/lib/cbb-scrub";
+import { excludeEliminatedTeams } from "@/lib/cbb-eliminator";
 import type { CbbDraft, CbbSnapshot, CbbTeam, CbbTeamMetrics } from "@/lib/cbb-types";
 
 type Props = {
@@ -45,6 +47,7 @@ type Props = {
   snapshots: CbbSnapshot[];
   draft: CbbDraft | null;
   viewingId: string | null;
+  eliminatedIds?: string[];
   onStoreChange: (next: {
     snapshots?: CbbSnapshot[];
     draft?: CbbDraft | null;
@@ -63,6 +66,7 @@ function TeamRow({
   role,
   playIn,
   metrics,
+  current,
 }: {
   team: CbbTeam;
   rank: number;
@@ -70,12 +74,14 @@ function TeamRow({
   role?: string;
   playIn?: boolean;
   metrics: CbbTeamMetrics;
+  current?: boolean;
 }) {
   return (
     <li
+      data-current={current ? "true" : undefined}
       className={`cbb-scurve-row${role === "auto-bid" ? " auto" : role === "at-large" ? " at-large" : ""}${
         playIn ? " play-in" : ""
-      }`}
+      }${current ? " is-current" : ""}`}
     >
       <span className="cbb-scurve-rank">{seed != null ? `${seed}` : "·"}</span>
       <span className="cbb-scurve-idx">#{rank}</span>
@@ -90,6 +96,76 @@ function TeamRow({
   );
 }
 
+function ScrubFieldRail({
+  fieldSlots,
+  currentIds,
+  currentKey,
+  teamsById,
+  metrics,
+  liveSpot,
+  assignment,
+}: {
+  fieldSlots: Array<string | null>;
+  currentIds: string[];
+  currentKey: string;
+  teamsById: Map<string, CbbTeam>;
+  metrics: Map<string, CbbTeamMetrics>;
+  liveSpot: (teamId: string) => ReturnType<typeof spotForTeam>;
+  assignment: ReturnType<typeof assignField>;
+}) {
+  const railRef = useRef<HTMLOListElement>(null);
+  const current = new Set(currentIds);
+  const filledCount = fieldSlots.filter(Boolean).length;
+  useEffect(() => {
+    railRef.current?.querySelector("[data-current='true']")?.scrollIntoView({
+      block: "center",
+      behavior: "smooth",
+    });
+  }, [currentKey]);
+
+  return (
+    <aside className="cbb-completed-rail" aria-label="Field seed list">
+      <h3>
+        Field
+        <span>
+          {filledCount} / {FIELD_SIZE}
+        </span>
+      </h3>
+      <ol ref={railRef}>
+        {fieldSlots.map((id, index) => {
+          const rank = index + 1;
+          const seed = index < FIELD_SIZE ? seedForFieldIndex(index) : undefined;
+          if (!id) {
+            return (
+              <li key={`empty-${rank}`} className="cbb-scurve-row is-empty">
+                <span className="cbb-scurve-rank">{seed ?? "·"}</span>
+                <span className="cbb-scurve-idx">#{rank}</span>
+              </li>
+            );
+          }
+          const team = teamsById.get(id);
+          if (!team) {
+            return <li key={`missing-${id}-${rank}`} className="cbb-scurve-row is-empty" />;
+          }
+          const spot = liveSpot(id);
+          return (
+            <TeamRow
+              key={`${id}-${rank}`}
+              team={team}
+              rank={rank}
+              seed={spot.seed ?? seed}
+              role={assignment.field.find((item) => item.teamId === id)?.role}
+              playIn={spot.playIn}
+              metrics={metricsFor(metrics, id)}
+              current={current.has(id)}
+            />
+          );
+        })}
+      </ol>
+    </aside>
+  );
+}
+
 export function BracketologyTab({
   teams,
   metrics,
@@ -97,15 +173,18 @@ export function BracketologyTab({
   snapshots,
   draft,
   viewingId,
+  eliminatedIds = [],
   onStoreChange,
 }: Props) {
-  const teamsById = new Map(teams.map((team) => [team.id, team]));
+  const liveTeams = excludeEliminatedTeams(teams, eliminatedIds);
+  const teamsById = new Map(liveTeams.map((team) => [team.id, team]));
+  const liveDraft = draft ? omitEliminatedFromDraft(draft, eliminatedIds) : null;
   const latest = snapshots[0] ?? null;
   const viewing = snapshots.find((item) => item.id === viewingId) ?? latest;
   const previousForSeed = latest;
 
   const startNew = () => {
-    const rankedIds = seedWorkingPool(teams, metrics, previousForSeed, conferences);
+    const rankedIds = seedWorkingPool(liveTeams, metrics, previousForSeed, conferences);
     onStoreChange({
       draft: emptyDraft(rankedIds, previousForSeed?.id ?? null),
       viewingId: previousForSeed?.id ?? null,
@@ -116,13 +195,14 @@ export function BracketologyTab({
     onStoreChange({ draft: null, viewingId: latest?.id ?? null });
   };
 
-  if (draft) {
-    const bestByConf = bestTeamByConference(teams, teamsById, metrics);
+  if (liveDraft) {
+    const draft = liveDraft;
+    const bestByConf = bestTeamByConference(liveTeams, teamsById, metrics);
     const scrubWindow = {
       champIds: [...bestByConf.values()],
       conferenceCount: conferences.length,
     };
-    const recommended = recommendNewTeams(teams, metrics, previousForSeed, undefined, [
+    const recommended = recommendNewTeams(liveTeams, metrics, previousForSeed, undefined, [
       ...draft.rankedIds,
       ...draft.recommendQueue,
     ]);
@@ -131,7 +211,7 @@ export function BracketologyTab({
       : draft.rankedIds;
     const autoBidIds = remainingAutoBidIds(
       boardWithoutClimb.slice(0, atLargeBoardEnd(boardWithoutClimb, scrubWindow)),
-      teams,
+      liveTeams,
       metrics,
       conferences,
       previousForSeed,
@@ -231,7 +311,11 @@ export function BracketologyTab({
       );
     }
 
-    const aboveSlots = padAboveSlots(teamsAboveCurrent(curve, question.leftRank));
+    const filledThrough =
+      question.phase === "recommend"
+        ? Math.max(question.rightRank, liveBoardEnd)
+        : question.rightRank;
+    const fieldSlots = visibleFieldSlots(curve, filledThrough, FIELD_SIZE);
 
     return (
       <div className="cbb-bracketology">
@@ -288,36 +372,15 @@ export function BracketologyTab({
           </div>
         </section>
         <div className="cbb-scrub-stage">
-          <aside className="cbb-completed-rail" aria-label="Completed spots above">
-            <h3>
-              Above
-              <span>
-                {Math.min(COMPLETED_ABOVE, Math.max(0, question.leftRank - 1))} / {COMPLETED_ABOVE}
-              </span>
-            </h3>
-            <ol>
-              {aboveSlots.map((id, index) => {
-                if (!id) {
-                  return <li key={`empty-${index}`} className="cbb-scurve-row is-empty" />;
-                }
-                const team = teamsById.get(id);
-                if (!team) return <li key={id} className="cbb-scurve-row is-empty" />;
-                const rank = curve.indexOf(id) + 1;
-                const spot = liveSpot(id);
-                return (
-                  <TeamRow
-                    key={id}
-                    team={team}
-                    rank={rank}
-                    seed={spot.seed ?? undefined}
-                    role={assignment.field.find((item) => item.teamId === id)?.role}
-                    playIn={spot.playIn}
-                    metrics={metricsFor(metrics, id)}
-                  />
-                );
-              })}
-            </ol>
-          </aside>
+          <ScrubFieldRail
+            fieldSlots={fieldSlots}
+            currentIds={[left.id, right.id]}
+            currentKey={`${question.leftId}:${question.rightId}:${question.leftRank}`}
+            teamsById={teamsById}
+            metrics={metrics}
+            liveSpot={liveSpot}
+            assignment={assignment}
+          />
           <CbbCompareCard
             left={left}
             right={right}

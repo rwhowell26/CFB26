@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { seedForFieldIndex } from "./cbb-bracket";
-import { buildEliminatorBoard, playInForFieldIndex } from "./cbb-eliminator";
+import {
+  buildEliminatorBoard,
+  excludeEliminatedIds,
+  excludeEliminatedTeams,
+  playInForFieldIndex,
+} from "./cbb-eliminator";
 import { emptyMetrics } from "./cbb-metrics";
 import { FIELD_SIZE, SEED_LINE_SPOTS } from "./cbb-season";
 import type { CbbTeam, CbbTeamMetrics } from "./cbb-types";
@@ -132,6 +137,15 @@ test("locking a team outside the cut puts them in the field", () => {
   const byId = new Map(rows.map((row) => [row.teamId, row]));
   assert.equal(byId.get("a5")?.inField, true);
   assert.equal(byId.get("a5")?.status, "locked");
+});
+
+test("excludeEliminatedTeams and excludeEliminatedIds drop the knocked-out teams", () => {
+  const teams = [team("duke", "ACC"), team("unc", "ACC")];
+  assert.deepEqual(
+    excludeEliminatedTeams(teams, ["duke"]).map((item) => item.id),
+    ["unc"],
+  );
+  assert.deepEqual(excludeEliminatedIds(["duke", "unc", "wake"], ["unc"]), ["duke", "wake"]);
 });
 
 test("eliminating a conference leader passes the auto-bid to the next team", () => {

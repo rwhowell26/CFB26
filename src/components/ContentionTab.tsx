@@ -25,6 +25,7 @@ type Props = {
   metrics: Map<string, CbbTeamMetrics>;
   snapshot: CbbSnapshot | null;
   approvedIds: string[] | null;
+  eliminatedIds?: string[];
   onApprovedIds: (ids: string[]) => void;
 };
 
@@ -76,11 +77,18 @@ function MoveCard({
   );
 }
 
-export function ContentionTab({ teams, metrics, snapshot, approvedIds, onApprovedIds }: Props) {
+export function ContentionTab({
+  teams,
+  metrics,
+  snapshot,
+  approvedIds,
+  eliminatedIds = [],
+  onApprovedIds,
+}: Props) {
   const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
   const candidates = useMemo(
-    () => contentionCandidates(teams, metrics, snapshot),
-    [teams, metrics, snapshot],
+    () => contentionCandidates(teams, metrics, snapshot, undefined, eliminatedIds),
+    [teams, metrics, snapshot, eliminatedIds],
   );
   const candidateIds = useMemo(() => candidates.map((row) => row.teamId), [candidates]);
   const candidateKey = candidateIds.join(",");
@@ -91,16 +99,16 @@ export function ContentionTab({ teams, metrics, snapshot, approvedIds, onApprove
   }, [approvedIds, candidateKey, candidateIds, onApprovedIds]);
 
   const rosterIds = useMemo(
-    () => contentionRosterIds(candidateIds, approvedIds),
-    [candidateIds, approvedIds],
+    () => contentionRosterIds(candidateIds, approvedIds, eliminatedIds),
+    [candidateIds, approvedIds, eliminatedIds],
   );
   const byCandidate = useMemo(
     () => new Map(candidates.map((row) => [row.teamId, row])),
     [candidates],
   );
   const moves = useMemo(
-    () => withCandidateReasons(contentionMoves(candidateIds, approvedIds), candidates),
-    [candidateIds, approvedIds, candidates],
+    () => withCandidateReasons(contentionMoves(candidateIds, approvedIds, eliminatedIds), candidates),
+    [candidateIds, approvedIds, eliminatedIds, candidates],
   );
   const roster = useMemo(() => {
     const rows = rosterIds
