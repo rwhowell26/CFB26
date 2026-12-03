@@ -1,5 +1,5 @@
-import { CBB_SEASON_YEAR } from "./cbb-season";
-import { emptyMetrics } from "./cbb-metrics";
+import { CBB_SEASON_YEAR, KPI_RELEASED } from "./cbb-season";
+import { dropUnreleasedRanks, emptyMetrics } from "./cbb-metrics";
 import { buildTeamNameIndex, lookupTeamByName } from "./cbb-names";
 import type { CbbTeam, CbbTeamMetrics } from "./cbb-types";
 
@@ -261,10 +261,15 @@ export async function fetchCbbMetrics(teams: CbbTeam[]): Promise<Record<string, 
   for (const [id, value] of torvik.wab) setMetric(metrics, id, "wab", value);
   fillMissing(metrics, "wab", nolan.wab);
 
-  for (const [id, rank] of nolan.kpi) setMetric(metrics, id, "kpi", rank);
+  if (KPI_RELEASED) {
+    for (const [id, rank] of nolan.kpi) setMetric(metrics, id, "kpi", rank);
+  }
 
   for (const [id, rank] of espn.sorRank) setMetric(metrics, id, "sor", rank);
   fillMissing(metrics, "sor", nolan.sor);
 
+  for (const id of Object.keys(metrics)) {
+    metrics[id] = dropUnreleasedRanks(metrics[id]!);
+  }
   return metrics;
 }

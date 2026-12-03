@@ -7,7 +7,7 @@ import { CbbConferencesTab } from "@/components/CbbConferencesTab";
 import { ContentionTab } from "@/components/ContentionTab";
 import { EliminatorTab } from "@/components/EliminatorTab";
 import { CBB_SEASON_LABEL, CBB_SEASON_YEAR, FIELD_SIZE, PLAY_IN_GAMES, PLAY_IN_TEAMS } from "@/lib/cbb-season";
-import { emptyMetrics } from "@/lib/cbb-metrics";
+import { dropUnreleasedRanks, emptyMetrics } from "@/lib/cbb-metrics";
 import {
   hydrateCbbStoreFromLocalStorage,
   latestSnapshot,
@@ -77,7 +77,7 @@ export function BasketballApp() {
   const metrics = useMemo(() => {
     const map = new Map<string, CbbTeamMetrics>();
     for (const team of teams) {
-      map.set(team.id, data?.metrics[team.id] ?? emptyMetrics(team.id));
+      map.set(team.id, dropUnreleasedRanks(data?.metrics[team.id] ?? emptyMetrics(team.id)));
     }
     return map;
   }, [data, teams]);

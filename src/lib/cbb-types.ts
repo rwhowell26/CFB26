@@ -28,7 +28,7 @@ export type QuadRecord = {
 
 export type CbbScrubPhase = "at-large" | "recommend" | "auto-bid";
 
-/** Published ranks: 1 is best. Null until a source is wired. */
+/** Published ranks: 1 is best. Null until that source has released this season. */
 export type CbbTeamMetrics = {
   teamId: string;
   sor: number | null;
