@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { BowlsTab } from "@/components/BowlsTab";
 import { BuildTab } from "@/components/BuildTab";
 import { CompareTool } from "@/components/CompareTool";
 import { ConferenceTab } from "@/components/ConferenceTab";
@@ -13,6 +14,7 @@ import { RecommendPanel } from "@/components/RecommendPanel";
 import { PlayoffRaceTab } from "@/components/PlayoffRaceTab";
 import { SlateTab } from "@/components/SlateTab";
 import { SosTab } from "@/components/SosTab";
+import { emptyBowlPicks } from "@/lib/bowls";
 import {
   emptyPlayoffRace,
   fillEliminatedDates,
@@ -59,6 +61,7 @@ type Tab =
   | "slate"
   | "conferences"
   | "playoff"
+  | "bowls"
   | "sos"
   | "compare"
   | "history"
@@ -586,6 +589,7 @@ export function RankingApp() {
             ["slate", "Slate"],
             ["conferences", "Conferences"],
             ["playoff", "Playoff"],
+            ["bowls", "Bowls"],
             ["sos", "SOS"],
             ["compare", "Compare"],
             ["history", "History"],
@@ -606,7 +610,11 @@ export function RankingApp() {
       <div className="toolbar">
         <input
           type="search"
-          placeholder="Search remaining teams or conferences"
+          placeholder={
+            tab === "bowls"
+              ? "Search bowls, cities, or conferences"
+              : "Search remaining teams or conferences"
+          }
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -755,6 +763,17 @@ export function RankingApp() {
           cfp={cfp}
           state={store.playoffRace ?? emptyPlayoffRace()}
           onChange={(playoffRace) => setStore({ ...store, playoffRace })}
+        />
+      ) : null}
+
+      {tab === "bowls" ? (
+        <BowlsTab
+          teams={teams}
+          records={records}
+          ranks={ranks}
+          picks={store.bowlPicks ?? emptyBowlPicks()}
+          onChange={(bowlPicks) => setStore({ ...store, bowlPicks })}
+          search={search}
         />
       ) : null}
 

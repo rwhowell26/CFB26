@@ -4024,3 +4024,259 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
     justify-content: flex-start;
   }
 }
+
+.bowls-wrap {
+  display: grid;
+  gap: 1rem;
+}
+
+.bowls-legend .panel-header p {
+  max-width: 46rem;
+}
+
+.bowls-day {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.bowls-day-label {
+  margin: 0.15rem 0 0;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 1.05rem;
+  color: var(--muted);
+}
+
+.bowls-day-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.bowl-card-head h3 {
+  margin: 0;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  letter-spacing: 0.02em;
+  font-size: 1.45rem;
+}
+
+.bowl-card-head p {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+.bowl-venue {
+  font-size: 0.92rem;
+}
+
+.bowl-matchup {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.7rem;
+  align-items: start;
+  margin-top: 0.85rem;
+}
+
+.bowl-vs {
+  align-self: center;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-top: 0.4rem;
+}
+
+.bowl-slot-col {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.bowl-slot {
+  display: flex;
+  align-items: stretch;
+  min-height: 3.4rem;
+  border: 1px dashed rgba(20, 32, 26, 0.28);
+  border-radius: 14px;
+  background: rgba(255, 254, 249, 0.7);
+  overflow: hidden;
+}
+
+.bowl-slot.is-filled {
+  border-style: solid;
+  border-color: transparent;
+}
+
+.bowl-slot-main,
+.bowl-slot.is-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bowl-slot-copy {
+  display: grid;
+  min-width: 0;
+}
+
+.bowl-slot-copy strong {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  font-size: 1rem;
+  line-height: 1.15;
+}
+
+.bowl-slot-copy strong em {
+  font-style: normal;
+  font-size: 0.78rem;
+  opacity: 0.8;
+}
+
+.bowl-slot-copy span {
+  color: inherit;
+  opacity: 0.82;
+  font-size: 0.86rem;
+}
+
+.bowl-slot-plus {
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 0.4rem;
+  display: grid;
+  place-items: center;
+  background: rgba(31, 107, 69, 0.12);
+  color: var(--turf-deep);
+  font-size: 1.2rem;
+  font-weight: 700;
+  flex: none;
+}
+
+.bowl-slot-clear {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.8;
+  cursor: pointer;
+  padding: 0 0.7rem;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.bowl-slot-clear:hover {
+  opacity: 1;
+}
+
+.bowl-last-year {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.4rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.bowl-last-year .bowl-last-logo {
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0.08rem;
+  border-radius: 0.28rem;
+}
+
+.bowl-last-year strong {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.bowl-last-year em {
+  font-style: normal;
+}
+
+.bowls-empty,
+.bowl-picker-empty {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+}
+
+.bowl-picker {
+  width: min(720px, 100%);
+}
+
+.bowl-picker-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.bowl-picker-tools input[type="search"] {
+  flex: 1;
+  min-width: min(100%, 12rem);
+}
+
+.bowl-picker .ghost-btn.is-on {
+  background: var(--turf-deep);
+  border-color: var(--turf-deep);
+  color: #f4fff7;
+}
+
+.bowl-picker .link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--turf-deep);
+  font-weight: 650;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.bowl-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.bowl-picker-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffef9;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bowl-picker-row:hover,
+.bowl-picker-row.is-selected {
+  border-color: var(--turf);
+}
+
+.bowl-picker-row.is-selected {
+  background: rgba(31, 107, 69, 0.1);
+}
+
+@media (max-width: 720px) {
+  .bowl-matchup {
+    grid-template-columns: 1fr;
+  }
+
+  .bowl-vs {
+    display: none;
+  }
+}

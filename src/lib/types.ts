@@ -118,7 +118,12 @@ export type RankingStore = {
   snapshots: Record<string, WeekSnapshot>;
   pairwise?: PairwiseSession;
   playoffRace?: PlayoffRaceState;
-};
+  /** Projected non-CFP bowl occupants, keyed by bowl id. */
+  bowlPicks?: BowlPicks;
+}
+
+/** Two clickable slots per bowl; a team can occupy only one slot. */
+export type BowlPicks = Record<string, [string | null, string | null]>;
 
 export type PlayoffStatus = "destiny" | "alive" | "clinched" | "out-loss" | "eliminated";
 
