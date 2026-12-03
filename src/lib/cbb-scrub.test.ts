@@ -4,10 +4,28 @@ import {
   applyScrubChoice,
   emptyDraft,
   nextScrubQuestion,
+  omitEliminatedFromDraft,
   remainingScrubCount,
   skipRemainingScrub,
   undoScrubChoice,
 } from "./cbb-scrub";
+
+test("omitEliminatedFromDraft drops eliminated teams from the working pool", () => {
+  const draft = {
+    ...emptyDraft(["a", "b", "c", "d"], null),
+    confirmedPairs: ["a|b", "c|d"],
+    recommendQueue: ["c", "e"],
+    autoBidIds: ["d"],
+    climbingId: "c",
+  };
+  const next = omitEliminatedFromDraft(draft, ["c", "e"]);
+  assert.deepEqual(next.rankedIds, ["a", "b", "d"]);
+  assert.deepEqual(next.confirmedPairs, ["a|b"]);
+  assert.deepEqual(next.recommendQueue, []);
+  assert.deepEqual(next.autoBidIds, ["d"]);
+  assert.equal(next.climbingId, null);
+  assert.equal(omitEliminatedFromDraft(draft, []), draft);
+});
 
 test("scrub starts at the 1-seed vs the 2-seed", () => {
   const question = nextScrubQuestion(emptyDraft(["a", "b", "c"], null));

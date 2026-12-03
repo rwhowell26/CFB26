@@ -98,6 +98,47 @@ test("conference teammates within 50 of the leader are in contention", () => {
   assert.deepEqual(rows.find((row) => row.teamId === "close")?.reasons, ["conference"]);
 });
 
+test("eliminated teams are omitted from contention even if they were on the last projection", () => {
+  const teams = [
+    team("duke", "ACC"),
+    team("unc", "ACC"),
+    team("wake", "ACC"),
+    team("bubble", "A-10"),
+  ];
+  const map = new Map<string, CbbTeamMetrics>([
+    ["duke", metrics("duke", 5)],
+    ["unc", metrics("unc", 20)],
+    ["wake", metrics("wake", 40)],
+    ["bubble", metrics("bubble", 80)],
+  ]);
+  const rows = contentionCandidates(
+    teams,
+    map,
+    snapshot({
+      atLargeIds: ["duke", "wake"],
+      firstFourOut: ["unc"],
+      nextFourOut: ["bubble"],
+    }),
+    undefined,
+    ["wake", "bubble"],
+  );
+  const ids = rows.map((row) => row.teamId);
+  assert.ok(ids.includes("duke"));
+  assert.ok(ids.includes("unc"));
+  assert.ok(!ids.includes("wake"));
+  assert.ok(!ids.includes("bubble"));
+  assert.equal(conferenceLeaderAverages(teams, map, ["duke"]).get("ACC")?.teamId, "unc");
+});
+
+test("eliminated teams stay off the roster and do not create add or drop moves", () => {
+  assert.deepEqual(contentionRosterIds(["keep", "out"], ["keep", "out", "stale"], ["out"]), ["keep", "stale"]);
+  const moves = contentionMoves(["keep", "out", "add"], ["keep", "out"], ["out"]);
+  assert.deepEqual(
+    moves.map((move) => `${move.kind}:${move.teamId}`).sort(),
+    ["add:add"],
+  );
+});
+
 test("last projection teams are included even if they are far from their conference leader", () => {
   const teams = [team("duke", "ACC"), team("wake", "ACC"), team("bubble", "A-10")];
   const map = new Map<string, CbbTeamMetrics>([

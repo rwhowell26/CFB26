@@ -31,6 +31,22 @@ export function playInForFieldIndex(index: number): boolean {
   return offset >= seedLineSize(seed) - seedLinePlayInTeams(seed);
 }
 
+export function eliminatedIdSet(eliminatedIds: Iterable<string> = []): Set<string> {
+  return eliminatedIds instanceof Set ? eliminatedIds : new Set(eliminatedIds);
+}
+
+export function excludeEliminatedIds(ids: readonly string[], eliminatedIds: Iterable<string> = []): string[] {
+  const skip = eliminatedIdSet(eliminatedIds);
+  if (!skip.size) return [...ids];
+  return ids.filter((id) => !skip.has(id));
+}
+
+export function excludeEliminatedTeams(teams: CbbTeam[], eliminatedIds: Iterable<string> = []): CbbTeam[] {
+  const skip = eliminatedIdSet(eliminatedIds);
+  if (!skip.size) return teams;
+  return teams.filter((team) => !skip.has(team.id));
+}
+
 export function eliminatorStatus(
   teamId: string,
   lockedIds: Iterable<string>,

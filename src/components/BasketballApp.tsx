@@ -197,6 +197,7 @@ export function BasketballApp() {
           metrics={metrics}
           snapshot={latest}
           approvedIds={store.contentionApprovedIds}
+          eliminatedIds={store.eliminatorEliminatedIds ?? []}
           onApprovedIds={(ids) => patchStore({ contentionApprovedIds: ids })}
         />
       ) : tab === "bracket" ? (
@@ -229,6 +230,7 @@ export function BasketballApp() {
           snapshots={store.snapshots}
           draft={store.draft}
           viewingId={store.viewingId}
+          eliminatedIds={store.eliminatorEliminatedIds ?? []}
           onStoreChange={patchStore}
         />
       )}

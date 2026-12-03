@@ -45,9 +45,12 @@ export function projectionContentionIds(snapshot: CbbSnapshot | null): {
 export function conferenceLeaderAverages(
   teams: CbbTeam[],
   metrics: Map<string, CbbTeamMetrics>,
+  eliminatedIds: Iterable<string> = [],
 ): Map<string, { teamId: string; average: number }> {
+  const skip = eliminatedIds instanceof Set ? eliminatedIds : new Set(eliminatedIds);
   const best = new Map<string, { teamId: string; average: number }>();
   for (const team of teams) {
+    if (skip.has(team.id)) continue;
     const average = overallAverage(metrics.get(team.id));
     if (average == null) continue;
     const current = best.get(team.conference);
@@ -63,12 +66,15 @@ export function contentionCandidates(
   metrics: Map<string, CbbTeamMetrics>,
   snapshot: CbbSnapshot | null,
   within = CONTENTION_WITHIN,
+  eliminatedIds: Iterable<string> = [],
 ): ContentionCandidate[] {
+  const skip = eliminatedIds instanceof Set ? eliminatedIds : new Set(eliminatedIds);
   const projection = projectionContentionIds(snapshot);
-  const leaders = conferenceLeaderAverages(teams, metrics);
+  const leaders = conferenceLeaderAverages(teams, metrics, skip);
   const byId = new Map<string, ContentionCandidate>();
 
   const upsert = (teamId: string, reason: ContentionReason, extra?: Partial<ContentionCandidate>) => {
+    if (skip.has(teamId)) return;
     const existing = byId.get(teamId);
     if (existing) {
       if (!existing.reasons.includes(reason)) existing.reasons.push(reason);
@@ -113,15 +119,20 @@ export function contentionCandidates(
 export function contentionMoves(
   candidates: Iterable<string>,
   approvedIds: string[] | null,
+  eliminatedIds: Iterable<string> = [],
 ): ContentionMove[] {
   if (approvedIds == null) return [];
-  const candidateSet = candidates instanceof Set ? candidates : new Set(candidates);
-  const approved = new Set(approvedIds);
+  const skip = eliminatedIds instanceof Set ? eliminatedIds : new Set(eliminatedIds);
+  const candidateSet = new Set(
+    [...(candidates instanceof Set ? candidates : new Set(candidates))].filter((id) => !skip.has(id)),
+  );
+  const approved = approvedIds.filter((id) => !skip.has(id));
+  const approvedSet = new Set(approved);
   const moves: ContentionMove[] = [];
   for (const id of candidateSet) {
-    if (!approved.has(id)) moves.push({ teamId: id, kind: "add", reasons: [] });
+    if (!approvedSet.has(id)) moves.push({ teamId: id, kind: "add", reasons: [] });
   }
-  for (const id of approvedIds) {
+  for (const id of approved) {
     if (!candidateSet.has(id)) moves.push({ teamId: id, kind: "drop", reasons: [] });
   }
   return moves;
@@ -153,11 +164,14 @@ export function applyContentionMoves(approvedIds: string[], moves: ContentionMov
 export function contentionRosterIds(
   candidates: Iterable<string>,
   approvedIds: string[] | null,
+  eliminatedIds: Iterable<string> = [],
 ): string[] {
-  if (approvedIds == null) {
-    return [...(candidates instanceof Set ? candidates : new Set(candidates))];
-  }
-  return [...approvedIds];
+  const skip = eliminatedIds instanceof Set ? eliminatedIds : new Set(eliminatedIds);
+  const ids =
+    approvedIds == null
+      ? [...(candidates instanceof Set ? candidates : new Set(candidates))]
+      : [...approvedIds];
+  return skip.size ? ids.filter((id) => !skip.has(id)) : ids;
 }
 
 export function compareAverage(left: number | null, right: number | null): number {

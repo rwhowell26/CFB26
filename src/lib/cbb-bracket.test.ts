@@ -106,6 +106,26 @@ test("assignField stops at-larges so remaining conferences still fit", () => {
   assert.equal(result.unrepresented.length, 0);
 });
 
+test("assignField skips eliminated teams that are missing from the eligible pool", () => {
+  const teams = [team("unc", "ACC"), team("iowa", "MVC"), team("x", "X")];
+  const teamsById = new Map(teams.map((item) => [item.id, item]));
+  const metricsMap = new Map(
+    teams.map((item, index) => {
+      const rank = index + 1;
+      return [
+        item.id,
+        { ...emptyMetrics(item.id), sor: rank, kpi: rank, wab: rank, kenpom: rank, bpi: rank, torvik: rank },
+      ] as const;
+    }),
+  );
+  const best = bestTeamByConference(teams, teamsById, metricsMap);
+  assert.equal(best.get("ACC"), "unc");
+  const result = assignField(["duke", "unc", "iowa", "x"], teamsById, ["ACC", "MVC", "X"], best, 3);
+  assert.equal(result.field.some((row) => row.teamId === "duke"), false);
+  assert.ok(result.field.some((row) => row.teamId === "unc"));
+  assert.equal(result.autoBidByConference.ACC, "unc");
+});
+
 test("assignField skips extra at-larges when only auto-bid slots remain", () => {
   const conferences = Array.from({ length: 4 }, (_, i) => `C${i}`);
   const power = Array.from({ length: 10 }, (_, i) => team(`p${i}`, "C0"));

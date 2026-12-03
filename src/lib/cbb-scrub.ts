@@ -412,6 +412,49 @@ export function undoScrubChoice(draft: CbbDraft): CbbDraft | null {
   };
 }
 
+export function omitEliminatedFromDraft(draft: CbbDraft, eliminatedIds: Iterable<string>): CbbDraft {
+  const skip = eliminatedIds instanceof Set ? eliminatedIds : new Set(eliminatedIds);
+  if (!skip.size) return draft;
+  const keep = (id: string) => !skip.has(id);
+  const dropPairs = (keys: string[]) =>
+    keys.filter((key) => {
+      const sep = key.indexOf("|");
+      if (sep <= 0) return keep(key);
+      return keep(key.slice(0, sep)) && keep(key.slice(sep + 1));
+    });
+  const rankedIds = draft.rankedIds.filter(keep);
+  const recommendQueue = draft.recommendQueue.filter(keep);
+  const autoBidIds = draft.autoBidIds.filter(keep);
+  const climbingId = draft.climbingId && keep(draft.climbingId) ? draft.climbingId : null;
+  const confirmedPairs = dropPairs(draft.confirmedPairs);
+  const history = draft.history.map((item) => ({
+    ...item,
+    rankedIds: item.rankedIds.filter(keep),
+    recommendQueue: item.recommendQueue.filter(keep),
+    autoBidIds: item.autoBidIds.filter(keep),
+    climbingId: item.climbingId && keep(item.climbingId) ? item.climbingId : null,
+    confirmedPairs: dropPairs(item.confirmedPairs),
+  }));
+  if (
+    rankedIds.length === draft.rankedIds.length &&
+    recommendQueue.length === draft.recommendQueue.length &&
+    autoBidIds.length === draft.autoBidIds.length &&
+    climbingId === draft.climbingId &&
+    confirmedPairs.length === draft.confirmedPairs.length
+  ) {
+    return draft;
+  }
+  return {
+    ...draft,
+    rankedIds,
+    recommendQueue,
+    autoBidIds,
+    climbingId,
+    confirmedPairs,
+    history,
+  };
+}
+
 export function emptyDraft(
   rankedIds: string[],
   basedOnId: string | null,

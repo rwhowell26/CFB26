@@ -32,10 +32,12 @@ import {
   atLargeBoardEnd,
   emptyDraft,
   nextScrubQuestion,
+  omitEliminatedFromDraft,
   remainingScrubCount,
   skipRemainingScrub,
   undoScrubChoice,
 } from "@/lib/cbb-scrub";
+import { excludeEliminatedTeams } from "@/lib/cbb-eliminator";
 import type { CbbDraft, CbbSnapshot, CbbTeam, CbbTeamMetrics } from "@/lib/cbb-types";
 
 type Props = {
@@ -45,6 +47,7 @@ type Props = {
   snapshots: CbbSnapshot[];
   draft: CbbDraft | null;
   viewingId: string | null;
+  eliminatedIds?: string[];
   onStoreChange: (next: {
     snapshots?: CbbSnapshot[];
     draft?: CbbDraft | null;
@@ -170,15 +173,18 @@ export function BracketologyTab({
   snapshots,
   draft,
   viewingId,
+  eliminatedIds = [],
   onStoreChange,
 }: Props) {
-  const teamsById = new Map(teams.map((team) => [team.id, team]));
+  const liveTeams = excludeEliminatedTeams(teams, eliminatedIds);
+  const teamsById = new Map(liveTeams.map((team) => [team.id, team]));
+  const liveDraft = draft ? omitEliminatedFromDraft(draft, eliminatedIds) : null;
   const latest = snapshots[0] ?? null;
   const viewing = snapshots.find((item) => item.id === viewingId) ?? latest;
   const previousForSeed = latest;
 
   const startNew = () => {
-    const rankedIds = seedWorkingPool(teams, metrics, previousForSeed, conferences);
+    const rankedIds = seedWorkingPool(liveTeams, metrics, previousForSeed, conferences);
     onStoreChange({
       draft: emptyDraft(rankedIds, previousForSeed?.id ?? null),
       viewingId: previousForSeed?.id ?? null,
@@ -189,13 +195,14 @@ export function BracketologyTab({
     onStoreChange({ draft: null, viewingId: latest?.id ?? null });
   };
 
-  if (draft) {
-    const bestByConf = bestTeamByConference(teams, teamsById, metrics);
+  if (liveDraft) {
+    const draft = liveDraft;
+    const bestByConf = bestTeamByConference(liveTeams, teamsById, metrics);
     const scrubWindow = {
       champIds: [...bestByConf.values()],
       conferenceCount: conferences.length,
     };
-    const recommended = recommendNewTeams(teams, metrics, previousForSeed, undefined, [
+    const recommended = recommendNewTeams(liveTeams, metrics, previousForSeed, undefined, [
       ...draft.rankedIds,
       ...draft.recommendQueue,
     ]);
@@ -204,7 +211,7 @@ export function BracketologyTab({
       : draft.rankedIds;
     const autoBidIds = remainingAutoBidIds(
       boardWithoutClimb.slice(0, atLargeBoardEnd(boardWithoutClimb, scrubWindow)),
-      teams,
+      liveTeams,
       metrics,
       conferences,
       previousForSeed,
