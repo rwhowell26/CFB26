@@ -508,20 +508,54 @@ export function padAboveSlots(ids: string[], count = COMPLETED_ABOVE): Array<str
   return [...Array.from({ length: pad }, () => null), ...trimmed];
 }
 
+/** Teams already compared in this scrub, including the current pair. */
+export function comparedTeamIds(
+  confirmedPairs: readonly string[] = [],
+  currentIds: readonly string[] = [],
+): Set<string> {
+  const ids = new Set<string>();
+  for (const id of currentIds) {
+    if (id) ids.add(id);
+  }
+  for (const key of confirmedPairs) {
+    for (const id of key.split("|")) {
+      if (id) ids.add(id);
+    }
+  }
+  return ids;
+}
+
 /**
- * Full field list for the scrub rail: teams already locked or in the current
- * pair occupy the top slots; every later field spot stays blank.
+ * Full field list for the scrub rail: the current pair, teams already locked
+ * above them, and anyone already compared occupy their current slots. Later
+ * unpicked field spots stay blank. Compared teams no longer on the ordered
+ * list are appended at the end.
  */
 export function visibleFieldSlots(
   orderedIds: string[],
   filledThrough: number,
   size = FIELD_SIZE,
+  comparedIds: Iterable<string> = [],
 ): Array<string | null> {
-  const last = Math.max(0, filledThrough);
+  const compared = comparedIds instanceof Set ? comparedIds : new Set(comparedIds);
+  let lastCompared = 0;
+  for (let index = 0; index < orderedIds.length; index++) {
+    const id = orderedIds[index];
+    if (id && compared.has(id)) lastCompared = index + 1;
+  }
+  const last = Math.max(0, filledThrough, lastCompared);
   const count = Math.max(size, last);
-  return Array.from({ length: count }, (_, index) =>
-    index < last ? (orderedIds[index] ?? null) : null,
-  );
+  const slots: Array<string | null> = Array.from({ length: count }, (_, index) => {
+    const id = orderedIds[index] ?? null;
+    if (index < filledThrough) return id;
+    if (id && compared.has(id)) return id;
+    return null;
+  });
+  const onList = new Set(orderedIds);
+  for (const id of compared) {
+    if (id && !onList.has(id)) slots.push(id);
+  }
+  return slots;
 }
 
 /** Final results against opponents currently in the 76-team field. */

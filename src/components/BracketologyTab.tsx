@@ -6,6 +6,7 @@ import { TeamLogo } from "@/components/TeamLogo";
 import {
   assignField,
   bestTeamByConference,
+  comparedTeamIds,
   draftSCurve,
   liveReserveCounts,
   playInCap,
@@ -315,7 +316,12 @@ export function BracketologyTab({
       question.phase === "recommend"
         ? Math.max(question.rightRank, liveBoardEnd)
         : question.rightRank;
-    const fieldSlots = visibleFieldSlots(curve, filledThrough, FIELD_SIZE);
+    const fieldSlots = visibleFieldSlots(
+      curve,
+      filledThrough,
+      FIELD_SIZE,
+      comparedTeamIds(draft.confirmedPairs, [left.id, right.id]),
+    );
 
     return (
       <div className="cbb-bracketology">
