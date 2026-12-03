@@ -508,6 +508,22 @@ export function padAboveSlots(ids: string[], count = COMPLETED_ABOVE): Array<str
   return [...Array.from({ length: pad }, () => null), ...trimmed];
 }
 
+/**
+ * Full field list for the scrub rail: teams already locked or in the current
+ * pair occupy the top slots; every later field spot stays blank.
+ */
+export function visibleFieldSlots(
+  orderedIds: string[],
+  filledThrough: number,
+  size = FIELD_SIZE,
+): Array<string | null> {
+  const last = Math.max(0, filledThrough);
+  const count = Math.max(size, last);
+  return Array.from({ length: count }, (_, index) =>
+    index < last ? (orderedIds[index] ?? null) : null,
+  );
+}
+
 /** Final results against opponents currently in the 76-team field. */
 export function fieldResultsForTeam(
   teamId: string,

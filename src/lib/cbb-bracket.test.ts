@@ -18,6 +18,7 @@ import {
   spotFromRank,
   spotLabel,
   teamsAboveCurrent,
+  visibleFieldSlots,
 } from "./cbb-bracket";
 import { emptyMetrics } from "./cbb-metrics";
 import {
@@ -676,6 +677,21 @@ test("teamsAboveCurrent keeps the closest completed teams, nearest last", () => 
   assert.deepEqual(teamsAboveCurrent(ids, 11), ["c", "d", "e", "f", "g", "h", "i", "j"]);
   assert.equal(teamsAboveCurrent(ids, 11).length, COMPLETED_ABOVE);
   assert.equal(teamsAboveCurrent(ids, 11).at(-1), "j");
+});
+
+test("visibleFieldSlots fills only the selected prefix and leaves the field blank", () => {
+  assert.deepEqual(visibleFieldSlots(["a", "b", "c", "d"], 0, 4), [null, null, null, null]);
+  assert.deepEqual(visibleFieldSlots(["a", "b", "c", "d"], 2, 4), ["a", "b", null, null]);
+  assert.deepEqual(visibleFieldSlots(["a", "b"], 2, 6), ["a", "b", null, null, null, null]);
+  assert.equal(visibleFieldSlots(["a", "b"], 2).length, FIELD_SIZE);
+});
+
+test("visibleFieldSlots grows when the current pair is past the field", () => {
+  const ids = Array.from({ length: 80 }, (_, i) => `t${i}`);
+  const slots = visibleFieldSlots(ids, 80, FIELD_SIZE);
+  assert.equal(slots.length, 80);
+  assert.equal(slots[75], "t75");
+  assert.equal(slots[79], "t79");
 });
 
 test("padAboveSlots fills empty slots at the top and stays at eight", () => {

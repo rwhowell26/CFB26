@@ -2492,8 +2492,8 @@ input[type="password"],
 }
 
 .cbb-mode.is-scrub {
-  width: min(1680px, calc(100% - 1rem));
-  height: calc(100dvh - 1.1rem);
+  width: min(1760px, calc(100% - 0.6rem));
+  height: calc(100dvh - 0.8rem);
   display: flex;
   flex-direction: column;
   padding: 0.15rem 0 0.25rem;
@@ -2549,8 +2549,8 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
   flex: 1 1 0;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(13.5rem, 1fr) minmax(0, 2fr);
-  gap: 0.4rem;
+  grid-template-columns: minmax(18.5rem, 0.95fr) minmax(0, 1.25fr);
+  gap: 0.45rem;
 }
 
 .cbb-completed-rail {
@@ -2588,16 +2588,20 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
   margin: 0;
   padding: 0 0.3rem 0.3rem;
   list-style: none;
-  display: grid;
-  grid-template-rows: repeat(8, minmax(0, 1fr));
-  gap: 0.12rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .cbb-completed-rail .cbb-scurve-row {
-  min-height: 0;
-  grid-template-columns: 1.1rem 1.7rem 1.15rem minmax(0, 1fr);
-  padding: 0.08rem 0.28rem;
-  font-size: 0.8rem;
+  flex: 0 0 auto;
+  min-height: 1.22rem;
+  height: 1.22rem;
+  grid-template-columns: 1.1rem 1.85rem 1.05rem minmax(0, 1fr);
+  padding: 0 0.28rem;
+  font-size: 0.74rem;
 }
 
 .cbb-completed-rail .cbb-scurve-meta,
@@ -2606,14 +2610,22 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
 }
 
 .cbb-completed-rail .cbb-scurve-row.is-empty {
-  border: 1px dashed color-mix(in srgb, var(--ink) 22%, var(--line));
-  background: color-mix(in srgb, var(--ink) 4%, var(--panel));
-  opacity: 0.7;
+  border: 1px dashed color-mix(in srgb, var(--ink) 18%, var(--line));
+  background: color-mix(in srgb, var(--ink) 3%, var(--panel));
+  opacity: 0.55;
+}
+
+.cbb-completed-rail .cbb-scurve-row.is-current,
+.cbb-completed-rail .cbb-scurve-row.is-current.auto,
+.cbb-completed-rail .cbb-scurve-row.is-current.at-large {
+  border-color: color-mix(in srgb, var(--accent, #c4a574) 70%, var(--line));
+  background: color-mix(in srgb, var(--accent, #c4a574) 28%, var(--panel));
+  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent, #c4a574) 90%, #fff);
 }
 
 .cbb-completed-rail .team-logo {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .cbb-saved-meta {
