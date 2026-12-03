@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   assignField,
   bestTeamByConference,
+  comparedTeamIds,
   fieldResultsForTeam,
   liveReserveCounts,
   markPlayIn,
@@ -712,6 +713,28 @@ test("visibleFieldSlots grows when the current pair is past the field", () => {
   assert.equal(slots.length, 80);
   assert.equal(slots[75], "t75");
   assert.equal(slots[79], "t79");
+});
+
+test("visibleFieldSlots keeps teams already compared even if they dropped below the current pair", () => {
+  const slots = visibleFieldSlots(
+    ["arizona", "vandy", "houston", "duke"],
+    2,
+    4,
+    comparedTeamIds(["arizona|houston", "houston|vandy"], ["arizona", "vandy"]),
+  );
+  assert.deepEqual(slots, ["arizona", "vandy", "houston", null]);
+});
+
+test("visibleFieldSlots appends compared teams who left the ordered list", () => {
+  const slots = visibleFieldSlots(["a", "b", "c"], 2, 4, comparedTeamIds(["a|x"], ["a", "b"]));
+  assert.deepEqual(slots, ["a", "b", null, null, "x"]);
+});
+
+test("comparedTeamIds includes the current pair and both sides of confirmed picks", () => {
+  assert.deepEqual(
+    [...comparedTeamIds(["a|c"], ["a", "b"])].sort(),
+    ["a", "b", "c"],
+  );
 });
 
 test("padAboveSlots fills empty slots at the top and stays at eight", () => {
