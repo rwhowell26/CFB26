@@ -1,6 +1,12 @@
 /** ESPN / NCAA championship year for 2026-27 men's basketball. */
 export const CBB_SEASON_YEAR = 2027;
 export const CBB_SEASON_LABEL = "2026-27";
+/**
+ * KPI still publishes last season's final ranks on Warren Nolan until this
+ * year's sheet is out. Keep it off so stale ranks do not pull resume / overall
+ * averages. Flip this when 2026-27 KPI is released.
+ */
+export const KPI_RELEASED = false;
 export const CBB_STORAGE_KEY = `cbb-bracketology-v1-${CBB_SEASON_YEAR}`;
 export const SPORT_STORAGE_KEY = "cfb26-sport";
 /**

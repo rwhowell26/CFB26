@@ -1,3 +1,4 @@
+import { KPI_RELEASED } from "./cbb-season";
 import type { CbbTeam, CbbTeamMetrics, QuadRecord } from "./cbb-types";
 
 export function emptyMetrics(teamId: string): CbbTeamMetrics {
@@ -20,6 +21,12 @@ export function meanRatings(...values: Array<number | null | undefined>): number
   const nums = values.filter((value): value is number => typeof value === "number" && Number.isFinite(value));
   if (!nums.length) return null;
   return nums.reduce((sum, value) => sum + value, 0) / nums.length;
+}
+
+/** Drop ranks that are still last season until their current sheet is published. */
+export function dropUnreleasedRanks(metrics: CbbTeamMetrics, released = KPI_RELEASED): CbbTeamMetrics {
+  if (released || metrics.kpi == null) return metrics;
+  return { ...metrics, kpi: null };
 }
 
 export function resumeAverage(metrics?: CbbTeamMetrics | null): number | null {

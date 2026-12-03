@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyMetrics, formatRank, formatRankAdvantage, overallAverage, rankAdvantage } from "./cbb-metrics";
+import {
+  dropUnreleasedRanks,
+  emptyMetrics,
+  formatRank,
+  formatRankAdvantage,
+  overallAverage,
+  rankAdvantage,
+  resumeAverage,
+} from "./cbb-metrics";
 
 test("overall average is the mean of present ranks", () => {
   assert.equal(
@@ -15,6 +23,29 @@ test("overall average is the mean of present ranks", () => {
     }),
     2,
   );
+});
+
+test("unreleased KPI is blanked so last season's ranks do not pull averages", () => {
+  const stale = dropUnreleasedRanks(
+    {
+      ...emptyMetrics("a"),
+      sor: 2,
+      kpi: 99,
+      wab: 4,
+      kenpom: 6,
+      bpi: 8,
+      torvik: 10,
+    },
+    false,
+  );
+  assert.equal(stale.kpi, null);
+  assert.equal(resumeAverage(stale), 3);
+  assert.equal(overallAverage(stale), 6);
+});
+
+test("released KPI stays in the sheet", () => {
+  const row = dropUnreleasedRanks({ ...emptyMetrics("a"), kpi: 7 }, true);
+  assert.equal(row.kpi, 7);
 });
 
 test("rank 1 vs rank 2 is a +1 advantage for the first team", () => {
