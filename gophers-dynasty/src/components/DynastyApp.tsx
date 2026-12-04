@@ -349,7 +349,15 @@ function PlayerEditor({
           </label>
           <label>
             Current NIL
-            <input type="number" min={0} step={1000} value={nil} onChange={(event) => setNil(Number(event.target.value))} />
+            <input
+              type="number"
+              min={0}
+              step={1}
+              inputMode="numeric"
+              placeholder="185000"
+              value={nil}
+              onChange={(event) => setNil(Number(event.target.value))}
+            />
           </label>
         </div>
         <div className="modal-actions">
