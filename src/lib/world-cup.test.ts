@@ -77,7 +77,7 @@ test("qualifying slots fill hosts first and mark the play-off clearly", () => {
   const playoff = caf.at(-1);
   assert.equal(playoff?.kind, "playoff");
   assert.equal(playoff?.label, "Play-off");
-  assert.equal(playoff?.sublabel, "Intercontinental");
+  assert.equal(playoff?.sublabel, "IC play-off");
 
   const conmebol = qualifyingSlots(federationById("conmebol"));
   assert.equal(conmebol.filter((slot) => slot.kind === "host").length, 3);

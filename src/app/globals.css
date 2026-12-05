@@ -4567,7 +4567,7 @@ body:has(.wc-mode.is-overview) .sport-bar {
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: minmax(1.65rem, 1fr);
   gap: 0.22rem;
   list-style: none;
   margin: 0;
@@ -4584,7 +4584,7 @@ body:has(.wc-mode.is-overview) .sport-bar {
   grid-template-rows: auto auto;
   align-content: center;
   gap: 0 0.28rem;
-  min-height: 0;
+  min-height: 1.65rem;
   padding: 0.18rem 0.32rem;
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -4612,9 +4612,12 @@ body:has(.wc-mode.is-overview) .sport-bar {
 .wc-slot-tag {
   font-size: 0.58rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--fed, var(--turf-deep));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wc-slot.is-open .wc-slot-label {
@@ -4745,13 +4748,32 @@ body:has(.wc-mode.is-overview) .sport-bar {
     height: auto;
   }
 
+  body:has(.wc-mode.is-overview) main {
+    height: auto;
+    display: block;
+    min-height: 0;
+  }
+
   .wc-mode.is-overview {
+    flex: none;
+    min-height: 0;
     height: auto;
     overflow: visible;
   }
 
+  .wc-overview,
+  .wc-federations {
+    flex: none;
+    min-height: auto;
+  }
+
   .wc-federations {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .wc-slots {
+    flex: none;
+    grid-auto-rows: minmax(1.85rem, auto);
   }
 
   .wc-playoff-bar {
@@ -4772,5 +4794,11 @@ body:has(.wc-mode.is-overview) .sport-bar {
     padding-left: 0.4rem;
     padding-right: 0.4rem;
     font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .wc-federations {
+    grid-template-columns: 1fr;
   }
 }

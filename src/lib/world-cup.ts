@@ -152,7 +152,7 @@ export function qualifyingSlots(federation: FederationAllocation): QualifyingSlo
       index: federation.directSlots + p + 1,
       kind: "playoff",
       label: "Play-off",
-      sublabel: "Intercontinental",
+      sublabel: "IC play-off",
     });
   }
   return slots;
