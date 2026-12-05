@@ -37,7 +37,17 @@ export function SportSwitcher({ sport, onChange }: Props) {
           className={sport === "wc" ? "active" : ""}
           onClick={() => onChange("wc")}
         >
-          World Cup 2030
+          <span className="sport-label-full">World Cup 2030</span>
+          <span className="sport-label-short">WC 2030</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sport === "ncaa"}
+          className={sport === "ncaa" ? "active" : ""}
+          onClick={() => onChange("ncaa")}
+        >
+          NCAA
         </button>
       </div>
     </div>
