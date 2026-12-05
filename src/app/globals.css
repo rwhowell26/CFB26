@@ -4046,6 +4046,10 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
   margin-left: auto;
 }
 
+.bowls-playoff-legend {
+  box-shadow: inset 4px 0 0 var(--cfp-gold);
+}
+
 .bowls-filters {
   display: flex;
   flex-wrap: wrap;

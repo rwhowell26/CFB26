@@ -612,7 +612,7 @@ export function RankingApp() {
           type="search"
           placeholder={
             tab === "bowls"
-              ? "Search bowls, cities, or conferences"
+              ? "Search playoff games, bowls, cities, or conferences"
               : "Search remaining teams or conferences"
           }
           value={search}

@@ -15,7 +15,8 @@ export type BowlAffiliation =
   | "pac12"
   | "pac12-legacy"
   | "independent"
-  | "g6";
+  | "g6"
+  | "cfp";
 
 export type BowlLastYear = {
   name: string;
@@ -27,6 +28,8 @@ export type BowlLastYear = {
 export type BowlSlot = {
   affiliations: BowlAffiliation[];
   lastYear?: BowlLastYear;
+  /** Empty-slot copy, used for CFP seeds. */
+  label?: string;
 };
 
 export type BowlGame = {
@@ -79,6 +82,7 @@ const AFFILIATION_LABEL: Record<BowlAffiliation, string> = {
   "pac12-legacy": "Pac-12 Legacy",
   independent: "Independent",
   g6: "Group of 6",
+  cfp: "CFP",
 };
 
 const G6_AFFILIATIONS: BowlAffiliation[] = [
@@ -112,8 +116,12 @@ function ly(name: string, abbr: string, wins: number, losses: number): BowlLastY
   return { name, abbr, wins, losses };
 }
 
-function slot(affiliations: BowlAffiliation[], lastYear?: BowlLastYear): BowlSlot {
-  return lastYear ? { affiliations, lastYear } : { affiliations };
+function slot(affiliations: BowlAffiliation[], lastYear?: BowlLastYear, label?: string): BowlSlot {
+  return {
+    affiliations,
+    ...(lastYear ? { lastYear } : {}),
+    ...(label ? { label } : {}),
+  };
 }
 
 function bowl(
@@ -140,6 +148,135 @@ function bowl(
     slots: [left, right],
   };
 }
+
+/**
+ * Official 2026-27 CFP slate, in kickoff order.
+ * First-round windows and Jan. 1 quarterfinal times are assigned on Selection Day;
+ * 8 vs 9 is listed on Friday because that was last year's Friday pairing.
+ */
+export const PLAYOFF_GAMES: BowlGame[] = [
+  bowl(
+    "cfp-fr-8-9",
+    "CFP First Round · 8 vs 9",
+    "2026-12-18",
+    "8:00 PM",
+    "ESPN",
+    "Campus of No. 8",
+    "TBD",
+    slot(["cfp"], ly("Oklahoma", "OU", 10, 2), "No. 8"),
+    slot(["cfp"], ly("Alabama", "ALA", 10, 3), "No. 9"),
+  ),
+  bowl(
+    "cfp-fr-7-10",
+    "CFP First Round · 7 vs 10",
+    "2026-12-19",
+    "TBD",
+    "TBD",
+    "Campus of No. 7",
+    "TBD",
+    slot(["cfp"], ly("Texas A&M", "TA&M", 11, 1), "No. 7"),
+    slot(["cfp"], ly("Miami", "MIA", 10, 2), "No. 10"),
+  ),
+  bowl(
+    "cfp-fr-6-11",
+    "CFP First Round · 6 vs 11",
+    "2026-12-19",
+    "TBD",
+    "TBD",
+    "Campus of No. 6",
+    "TBD",
+    slot(["cfp"], ly("Ole Miss", "MISS", 11, 1), "No. 6"),
+    slot(["cfp"], ly("Tulane", "TULN", 11, 2), "No. 11"),
+  ),
+  bowl(
+    "cfp-fr-5-12",
+    "CFP First Round · 5 vs 12",
+    "2026-12-19",
+    "TBD",
+    "TBD",
+    "Campus of No. 5",
+    "TBD",
+    slot(["cfp"], ly("Oregon", "ORE", 11, 1), "No. 5"),
+    slot(["cfp"], ly("James Madison", "JMU", 12, 1), "No. 12"),
+  ),
+  bowl(
+    "fiesta",
+    "Fiesta Bowl",
+    "2026-12-30",
+    "7:30 PM",
+    "TNT",
+    "State Farm Stadium",
+    "Glendale, AZ",
+    slot(["cfp"], ly("Ole Miss", "MISS", 11, 1)),
+    slot(["cfp"], ly("Miami", "MIA", 10, 2)),
+  ),
+  bowl(
+    "cotton",
+    "Cotton Bowl",
+    "2027-01-01",
+    "TBD",
+    "TBD",
+    "AT&T Stadium",
+    "Arlington, TX",
+    slot(["cfp"], ly("Ohio State", "OSU", 12, 1)),
+    slot(["cfp"], ly("Miami", "MIA", 10, 2)),
+  ),
+  bowl(
+    "peach",
+    "Peach Bowl",
+    "2027-01-01",
+    "TBD",
+    "TBD",
+    "Mercedes-Benz Stadium",
+    "Atlanta, GA",
+    slot(["cfp"], ly("Indiana", "IU", 13, 0)),
+    slot(["cfp"], ly("Oregon", "ORE", 11, 1)),
+  ),
+  bowl(
+    "rose",
+    "Rose Bowl",
+    "2027-01-01",
+    "TBD",
+    "TBD",
+    "Rose Bowl",
+    "Pasadena, CA",
+    slot(["cfp"], ly("Indiana", "IU", 13, 0)),
+    slot(["cfp"], ly("Alabama", "ALA", 10, 3)),
+  ),
+  bowl(
+    "orange",
+    "Orange Bowl",
+    "2027-01-14",
+    "7:30 PM",
+    "TNT",
+    "Hard Rock Stadium",
+    "Miami Gardens, FL",
+    slot(["cfp"], ly("Texas Tech", "TTU", 12, 1)),
+    slot(["cfp"], ly("Oregon", "ORE", 11, 1)),
+  ),
+  bowl(
+    "sugar",
+    "Sugar Bowl",
+    "2027-01-15",
+    "7:30 PM",
+    "ABC",
+    "Caesars Superdome",
+    "New Orleans, LA",
+    slot(["cfp"], ly("Georgia", "UGA", 12, 1)),
+    slot(["cfp"], ly("Ole Miss", "MISS", 11, 1)),
+  ),
+  bowl(
+    "cfp-championship",
+    "CFP National Championship",
+    "2027-01-25",
+    "7:30 PM",
+    "ABC",
+    "Allegiant Stadium",
+    "Las Vegas, NV",
+    slot(["cfp"], ly("Indiana", "IU", 13, 0)),
+    slot(["cfp"], ly("Miami", "MIA", 10, 2)),
+  ),
+];
 
 /** Official 2026-27 non-CFP FBS bowls, in kickoff order. */
 export const BOWL_GAMES: BowlGame[] = [
@@ -543,7 +680,9 @@ export const BOWL_GAMES: BowlGame[] = [
   ),
 ];
 
-export const BOWL_BY_ID = new Map(BOWL_GAMES.map((game) => [game.id, game]));
+export const ALL_BOWL_GAMES: BowlGame[] = [...PLAYOFF_GAMES, ...BOWL_GAMES];
+
+export const BOWL_BY_ID = new Map(ALL_BOWL_GAMES.map((game) => [game.id, game]));
 
 export function isPac12Legacy(team: Team): boolean {
   return PAC12_LEGACY_IDS.has(team.id);
@@ -566,6 +705,7 @@ export function teamBowlAffiliation(team: Team): BowlAffiliation {
 }
 
 export function teamMatchesAffiliation(team: Team, affiliation: BowlAffiliation): boolean {
+  if (affiliation === "cfp") return true;
   if (affiliation === "g6") {
     return G6_AFFILIATIONS.includes(teamBowlAffiliation(team));
   }
@@ -583,8 +723,10 @@ export function affiliationLabel(affiliation: BowlAffiliation): string {
   return AFFILIATION_LABEL[affiliation];
 }
 
-export function slotTieInLabel(affiliations: BowlAffiliation[]): string {
-  return affiliations.map(affiliationLabel).join(" / ");
+export function slotTieInLabel(slotDef: BowlSlot | BowlAffiliation[]): string {
+  if (Array.isArray(slotDef)) return slotDef.map(affiliationLabel).join(" / ");
+  if (slotDef.label) return slotDef.label;
+  return slotDef.affiliations.map(affiliationLabel).join(" / ");
 }
 
 /** Conference chips, in the order they appear on the Bowls tab. */
@@ -659,7 +801,7 @@ export function emptyBowlPicks(): BowlPicks {
 
 export function sanitizeBowlPicks(value: unknown): BowlPicks {
   if (!value || typeof value !== "object") return {};
-  const known = new Set(BOWL_GAMES.map((game) => game.id));
+  const known = new Set(ALL_BOWL_GAMES.map((game) => game.id));
   const next: BowlPicks = {};
   for (const [id, slots] of Object.entries(value as Record<string, unknown>)) {
     if (!known.has(id) || !Array.isArray(slots)) continue;
@@ -669,7 +811,7 @@ export function sanitizeBowlPicks(value: unknown): BowlPicks {
     next[id] = [left, right === left ? null : right];
   }
   const seen = new Set<string>();
-  for (const game of BOWL_GAMES) {
+  for (const game of ALL_BOWL_GAMES) {
     const slots = next[game.id];
     if (!slots) continue;
     for (const index of [0, 1] as const) {
@@ -696,9 +838,9 @@ export function assignedBowlId(picks: BowlPicks, teamId: string): string | null 
   return null;
 }
 
-export function filledSlotCount(picks: BowlPicks): number {
+export function filledSlotCount(picks: BowlPicks, games: BowlGame[] = BOWL_GAMES): number {
   let count = 0;
-  for (const game of BOWL_GAMES) {
+  for (const game of games) {
     const slots = picksForBowl(picks, game.id);
     if (slots[0]) count += 1;
     if (slots[1]) count += 1;
@@ -794,6 +936,9 @@ export function formatBowlWhen(game: BowlGame): string {
   const day = parts
     ? `${WEEKDAYS_SHORT[parts.weekday]}, ${MONTHS_SHORT[parts.month]} ${parts.day}`
     : game.date;
+  if (game.kickoffEt === "TBD") {
+    return game.network === "TBD" ? `${day} · TBD` : `${day} · TBD · ${game.network}`;
+  }
   return `${day} · ${game.kickoffEt} ET · ${game.network}`;
 }
 
@@ -804,13 +949,18 @@ export function bowlsMatchingQuery(games: BowlGame[], query: string): BowlGame[]
 }
 
 function bowlSearchBlob(game: BowlGame): string {
+  const playoff = game.slots.some((item) => item.affiliations.includes("cfp"));
   return [
     game.name,
     game.city,
     game.stadium,
     game.network,
     game.predecessor ?? "",
-    ...game.slots.flatMap((item) => item.affiliations.map(affiliationLabel)),
+    playoff ? "cfp playoff first round quarterfinal semifinal championship" : "",
+    ...game.slots.flatMap((item) => [
+      ...item.affiliations.map(affiliationLabel),
+      item.label ?? "",
+    ]),
   ]
     .join(" ")
     .toLowerCase();
