@@ -1,26 +1,39 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { NcaaSchoolPicker, type NcaaPickerTarget } from "@/components/NcaaSchoolPicker";
 import { TeamLogo } from "@/components/TeamLogo";
 import {
+  NCAA_CHRONO_DECADES,
   NCAA_CURRENT_DECADE_ID,
   NCAA_DECADES,
   NCAA_SEASONS,
+  NCAA_YEARS,
   currentAcademicYear,
+  decadeById,
+  decadeForYear,
   formatUpcomingDate,
   formatYearLabel,
+  isDecadeStartYear,
   isFutureAcademicYear,
   isTitleOverridden,
   latestChampions,
   schoolCountWithTitles,
   schoolTitleCount,
   sportsBySeason,
-  sportsForDecade,
+  sportsForYears,
   titleCell,
   titleLeaders,
   totalTitles,
-  type NcaaDecade,
   type NcaaSeason,
   type NcaaSport,
   type NcaaTitleCell,
@@ -64,7 +77,7 @@ function LatestCell({
   );
 }
 
-function ChampTile({
+const ChampTile = memo(function ChampTile({
   school,
   name,
   compact,
@@ -97,9 +110,9 @@ function ChampTile({
       <span className="ncaa-tile-name">{school?.shortName ?? name}</span>
     </button>
   );
-}
+});
 
-function TitleCellView({
+const TitleCellView = memo(function TitleCellView({
   cell,
   year,
   sport,
@@ -116,7 +129,8 @@ function TitleCellView({
 }) {
   const current = year === currentAcademicYear();
   const open = () => onEdit(sport, year);
-  const slotClass = `ncaa-cell${current ? " is-current" : ""}${overridden ? " is-overridden" : ""}`;
+  const decadeStart = isDecadeStartYear(year);
+  const slotClass = `ncaa-cell${current ? " is-current" : ""}${overridden ? " is-overridden" : ""}${decadeStart ? " is-decade-start" : ""}`;
 
   if (cell.kind === "upcoming") {
     return (
@@ -136,11 +150,11 @@ function TitleCellView({
     return (
       <button
         type="button"
-        className={`${slotClass} is-empty is-slot${future ? " is-future" : ""}`}
+        className={`${slotClass} is-empty is-slot${future ? " is-future" : ""}${!future && !current ? " is-blank" : ""}`}
         onClick={open}
         aria-label={`Add ${sport.label} champion for ${formatYearLabel(year)}`}
       >
-        {future || current ? "TBD" : "Add"}
+        {future || current ? "TBD" : ""}
       </button>
     );
   }
@@ -163,37 +177,79 @@ function TitleCellView({
       })}
     </div>
   );
-}
+});
 
-function DecadeGrid({
-  decade,
+const YearChart = memo(function YearChart({
   season,
   focusedId,
   overrides,
+  scrollRef,
+  ready,
   onEdit,
+  onScroll,
+  onShiftYear,
 }: {
-  decade: NcaaDecade;
   season: NcaaSeason | "all";
   focusedId: string | null;
   overrides: NcaaTitleOverrides;
+  scrollRef: RefObject<HTMLDivElement | null>;
+  ready: boolean;
   onEdit: (sport: NcaaSport, year: string) => void;
+  onScroll: () => void;
+  onShiftYear: (delta: number) => void;
 }) {
-  const sports = sportsForDecade(decade, season, overrides);
+  const sports = sportsForYears(NCAA_YEARS, season, overrides);
   const groups = sportsBySeason(sports);
-  const columns = `var(--ncaa-sport-col, 9.6rem) repeat(${decade.years.length}, var(--ncaa-year-col, 6.2rem))`;
+  const columns = `var(--ncaa-sport-col, 9.6rem) repeat(${NCAA_YEARS.length}, var(--ncaa-year-col, 6.2rem))`;
 
   if (sports.length === 0) {
-    return <p className="ncaa-empty">No titles in this decade for that filter.</p>;
+    return <p className="ncaa-empty">No titles in that season filter.</p>;
   }
 
   return (
-    <div className="ncaa-grid-scroll">
+    <div
+      ref={scrollRef}
+      className={`ncaa-grid-scroll${ready ? " is-ready" : ""}`}
+      tabIndex={0}
+      role="region"
+      aria-label="National championships by year"
+      onScroll={onScroll}
+      onKeyDown={(event) => {
+        if (event.key === "ArrowLeft") {
+          event.preventDefault();
+          onShiftYear(-1);
+        } else if (event.key === "ArrowRight") {
+          event.preventDefault();
+          onShiftYear(1);
+        }
+      }}
+    >
       <div className="ncaa-grid" style={{ gridTemplateColumns: columns }}>
         <div className="ncaa-grid-corner">Sport</div>
-        {decade.years.map((year) => (
+        {NCAA_CHRONO_DECADES.map((item, decadeIndex) => {
+          const start =
+            2 +
+            NCAA_CHRONO_DECADES.slice(0, decadeIndex).reduce(
+              (total, decade) => total + decade.years.length,
+              0,
+            );
+          return (
+            <div
+              key={item.id}
+              className="ncaa-decade-span"
+              style={{ gridColumn: `${start} / span ${item.years.length}`, gridRow: 1 }}
+            >
+              <span>{item.label}</span>
+            </div>
+          );
+        })}
+        {NCAA_YEARS.map((year, index) => (
           <div
             key={year}
-            className={`ncaa-year-head${year === currentAcademicYear() ? " is-current" : ""}`}
+            id={`ncaa-year-${year}`}
+            data-ncaa-year={year}
+            className={`ncaa-year-head${year === currentAcademicYear() ? " is-current" : ""}${isDecadeStartYear(year) ? " is-decade-start" : ""}`}
+            style={{ gridColumn: index + 2, gridRow: 2 }}
           >
             {formatYearLabel(year)}
           </div>
@@ -209,7 +265,6 @@ function DecadeGrid({
               <SportRow
                 key={sport.id}
                 sport={sport}
-                decade={decade}
                 focusedId={focusedId}
                 overrides={overrides}
                 onEdit={onEdit}
@@ -220,17 +275,15 @@ function DecadeGrid({
       </div>
     </div>
   );
-}
+});
 
-function SportRow({
+const SportRow = memo(function SportRow({
   sport,
-  decade,
   focusedId,
   overrides,
   onEdit,
 }: {
   sport: NcaaSport;
-  decade: NcaaDecade;
   focusedId: string | null;
   overrides: NcaaTitleOverrides;
   onEdit: (sport: NcaaSport, year: string) => void;
@@ -240,7 +293,7 @@ function SportRow({
       <div className="ncaa-sport-label">
         <span>{sport.label}</span>
       </div>
-      {decade.years.map((year) => (
+      {NCAA_YEARS.map((year) => (
         <TitleCellView
           key={`${sport.id}-${year}`}
           cell={titleCell(sport.id, year, overrides)}
@@ -253,7 +306,7 @@ function SportRow({
       ))}
     </>
   );
-}
+});
 
 function LeaderRows({
   rows,
@@ -336,16 +389,40 @@ function AllTimePanel({
   );
 }
 
+function scrollChartToYear(scroller: HTMLElement | null, year: string, behavior: ScrollBehavior) {
+  const cell = scroller?.querySelector<HTMLElement>(`[data-ncaa-year="${CSS.escape(year)}"]`);
+  const corner = scroller?.querySelector(".ncaa-grid-corner");
+  if (!scroller || !cell || !corner) return;
+  const targetLeft = corner.getBoundingClientRect().right + 6;
+  const delta = cell.getBoundingClientRect().left - targetLeft;
+  scroller.scrollTo({ left: Math.max(0, scroller.scrollLeft + delta), behavior });
+}
+
+function syncDecadeChip(id: string) {
+  const row = document.querySelector<HTMLElement>(".ncaa-decades");
+  const chip = document.querySelector<HTMLElement>(`[data-decade="${id}"]`);
+  if (!row || !chip) return;
+  row.scrollTo({
+    left: chip.offsetLeft - row.clientWidth / 2 + chip.clientWidth / 2,
+    behavior: "smooth",
+  });
+}
+
 export function NcaaNationalTab() {
   const { overrides, setChampion, restoreChampion } = useNcaaNational();
   const [decadeId, setDecadeId] = useState(NCAA_CURRENT_DECADE_ID);
+  const [visibleYear, setVisibleYear] = useState(
+    () => decadeById(NCAA_CURRENT_DECADE_ID).years[0] ?? NCAA_YEARS.at(-1) ?? "",
+  );
   const [season, setSeason] = useState<NcaaSeason | "all">("all");
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [picker, setPicker] = useState<NcaaPickerTarget | null>(null);
   const [allTimeOpen, setAllTimeOpen] = useState(false);
   const [allTimeQuery, setAllTimeQuery] = useState("");
-  const jumpTarget = useRef<string | null>(null);
-  const decade = NCAA_DECADES.find((item) => item.id === decadeId) ?? NCAA_DECADES[0];
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const didInit = useRef(false);
+  const [chartReady, setChartReady] = useState(false);
+  const decade = decadeById(decadeId);
   const allTime = useMemo(() => titleLeaders(null, null, overrides), [overrides]);
   const decadeLeaders = useMemo(() => titleLeaders(decade, 8, overrides), [decade, overrides]);
   const latest = useMemo(() => latestChampions(new Date(), overrides), [overrides]);
@@ -353,6 +430,40 @@ export function NcaaNationalTab() {
   const focusedCount = focusedId ? schoolTitleCount(focusedId, overrides) : 0;
   const crowns = totalTitles(overrides);
   const schoolCount = schoolCountWithTitles(overrides);
+  const yearIndex = NCAA_YEARS.indexOf(visibleYear);
+  const visibleYearRef = useRef(visibleYear);
+  visibleYearRef.current = visibleYear;
+  const measureRaf = useRef<number | null>(null);
+  const ignoreScroll = useRef(false);
+
+  const measureVisibleYear = useCallback(() => {
+    const scroller = scrollRef.current;
+    const corner = scroller?.querySelector(".ncaa-grid-corner");
+    if (!scroller || !corner) return;
+    const heads = scroller.querySelectorAll<HTMLElement>("[data-ncaa-year]");
+    const edge = corner.getBoundingClientRect().right;
+    const sample = heads[0]?.getBoundingClientRect().width || 80;
+    const probe = edge + sample * 0.4;
+    let year = NCAA_YEARS[0] ?? "";
+    for (const head of heads) {
+      if (head.getBoundingClientRect().left <= probe) year = head.dataset.ncaaYear ?? year;
+    }
+    if (!year) return;
+    visibleYearRef.current = year;
+    const nextDecade = decadeForYear(year);
+    setVisibleYear((current) => (current === year ? current : year));
+    setDecadeId((current) => (current === nextDecade.id ? current : nextDecade.id));
+  }, []);
+
+  const readVisibleYear = useCallback(() => {
+    if (ignoreScroll.current) return;
+    if (measureRaf.current != null) return;
+    measureRaf.current = window.requestAnimationFrame(() => {
+      measureRaf.current = null;
+      if (ignoreScroll.current) return;
+      measureVisibleYear();
+    });
+  }, [measureVisibleYear]);
 
   useEffect(() => {
     if (!allTimeOpen) return;
@@ -363,63 +474,70 @@ export function NcaaNationalTab() {
     return () => window.removeEventListener("keydown", onKey);
   }, [allTimeOpen]);
 
+  useLayoutEffect(() => {
+    if (didInit.current) return;
+    didInit.current = true;
+    const start = decadeById(NCAA_CURRENT_DECADE_ID).years[0] ?? NCAA_YEARS.at(-1);
+    if (start) scrollChartToYear(scrollRef.current, start, "auto");
+    measureVisibleYear();
+    setChartReady(true);
+  }, [measureVisibleYear]);
+
   useEffect(() => {
-    const onScroll = () => {
-      if (jumpTarget.current) {
-        setDecadeId(jumpTarget.current);
-        return;
-      }
-      const last = NCAA_DECADES.at(-1)?.id;
-      if (
-        last &&
-        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 32
-      ) {
-        setDecadeId(last);
-        return;
-      }
-      const marker = 180;
-      let current = NCAA_DECADES[0]?.id ?? NCAA_CURRENT_DECADE_ID;
-      for (const item of NCAA_DECADES) {
-        const node = document.getElementById(`ncaa-decade-${item.id}`);
-        if (!node) continue;
-        if (node.getBoundingClientRect().top <= marker) current = item.id;
-      }
-      setDecadeId(current);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    syncDecadeChip(decadeId);
+  }, [decadeId]);
 
   const selectSchool = (school: NcaaSchool) => {
     setFocusedId((current) => (current === school.id ? null : school.id));
   };
 
-  const openEditor = (sport: NcaaSport, year: string) => {
+  const openEditor = useCallback((sport: NcaaSport, year: string) => {
     const cell = titleCell(sport.id, year, overrides);
     setPicker({
       sport,
       year,
       currentNames: cell.kind === "champions" ? cell.names : [],
     });
-  };
+  }, [overrides]);
+
+  const jumpToYear = useCallback((year: string, behavior?: ScrollBehavior) => {
+    const from = NCAA_YEARS.indexOf(visibleYearRef.current);
+    const to = NCAA_YEARS.indexOf(year);
+    const distance = Math.abs(to - from);
+    const used = behavior ?? (distance <= 1 ? "smooth" : "auto");
+    const scroller = scrollRef.current;
+    ignoreScroll.current = true;
+    scrollChartToYear(scroller, year, used);
+    visibleYearRef.current = year;
+    setVisibleYear(year);
+    setDecadeId(decadeForYear(year).id);
+    const finish = () => {
+      ignoreScroll.current = false;
+      measureVisibleYear();
+    };
+    if (used === "auto" || !scroller) {
+      finish();
+      return;
+    }
+    const onEnd = () => {
+      scroller.removeEventListener("scrollend", onEnd);
+      window.clearTimeout(fallback);
+      finish();
+    };
+    const fallback = window.setTimeout(onEnd, 450);
+    scroller.addEventListener("scrollend", onEnd, { once: true });
+  }, [measureVisibleYear]);
 
   const jumpToDecade = (id: string) => {
-    jumpTarget.current = id;
-    setDecadeId(id);
-    document.getElementById(`ncaa-decade-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-    const row = document.querySelector<HTMLElement>(".ncaa-decades");
-    const chip = document.querySelector<HTMLElement>(`[data-decade="${id}"]`);
-    if (row && chip) {
-      row.scrollTo({
-        left: chip.offsetLeft - row.clientWidth / 2 + chip.clientWidth / 2,
-        behavior: "smooth",
-      });
-    }
-    window.setTimeout(() => {
-      if (jumpTarget.current === id) jumpTarget.current = null;
-    }, 1600);
+    const year = decadeById(id).years[0];
+    if (year) jumpToYear(year, "auto");
   };
+
+  const shiftYear = useCallback((delta: number) => {
+    const index = NCAA_YEARS.indexOf(visibleYearRef.current);
+    const next = NCAA_YEARS[Math.max(0, Math.min(NCAA_YEARS.length - 1, (index < 0 ? 0 : index) + delta))];
+    if (next) jumpToYear(next, "smooth");
+  }, [jumpToYear]);
 
   return (
     <div className="ncaa-national">
@@ -441,6 +559,25 @@ export function NcaaNationalTab() {
       ) : null}
 
       <div className="ncaa-toolbar">
+        <div className="ncaa-year-shift" role="group" aria-label="Move one year">
+          <button
+            type="button"
+            aria-label="Earlier year"
+            disabled={yearIndex <= 0}
+            onClick={() => shiftYear(-1)}
+          >
+            ‹
+          </button>
+          <span className="ncaa-visible-year">{formatYearLabel(visibleYear)}</span>
+          <button
+            type="button"
+            aria-label="Later year"
+            disabled={yearIndex < 0 || yearIndex >= NCAA_YEARS.length - 1}
+            onClick={() => shiftYear(1)}
+          >
+            ›
+          </button>
+        </div>
         <div className="ncaa-decades" role="navigation" aria-label="Jump to decade">
           {NCAA_DECADES.map((item) => (
             <button
@@ -486,7 +623,9 @@ export function NcaaNationalTab() {
             {focusedCount ? ` · ${focusedCount} National titles` : ""}
           </>
         ) : (
-          <span>Click a year to add or change a champion. Click a school in the list to highlight it.</span>
+          <span>
+            Scroll year by year, or jump by decade. Click a year to add or change a champion.
+          </span>
         )}
         <button
           type="button"
@@ -499,30 +638,25 @@ export function NcaaNationalTab() {
       </p>
 
       <div className="ncaa-layout">
-        <div className="ncaa-decades-stack">
-          {NCAA_DECADES.map((item) => (
-            <section
-              key={item.id}
-              id={`ncaa-decade-${item.id}`}
-              className="ncaa-decade-block"
-              aria-labelledby={`ncaa-decade-label-${item.id}`}
-            >
-              <header className="ncaa-decade-head">
-                <h2 id={`ncaa-decade-label-${item.id}`}>{item.label}</h2>
-                <p>
-                  {formatYearLabel(item.years[0] ?? "")} – {formatYearLabel(item.years.at(-1) ?? "")}
-                </p>
-              </header>
-              <DecadeGrid
-                decade={item}
-                season={season}
-                focusedId={focusedId}
-                overrides={overrides}
-                onEdit={openEditor}
-              />
-            </section>
-          ))}
-        </div>
+        <section className="ncaa-chart" aria-labelledby="ncaa-chart-label">
+          <header className="ncaa-chart-head">
+            <h2 id="ncaa-chart-label">{decade.label}</h2>
+            <p>
+              {formatYearLabel(decade.years[0] ?? "")} – {formatYearLabel(decade.years.at(-1) ?? "")}
+              {visibleYear ? ` · viewing ${formatYearLabel(visibleYear)}` : ""}
+            </p>
+          </header>
+          <YearChart
+            season={season}
+            focusedId={focusedId}
+            overrides={overrides}
+            scrollRef={scrollRef}
+            ready={chartReady}
+            onEdit={openEditor}
+            onScroll={readVisibleYear}
+            onShiftYear={shiftYear}
+          />
+        </section>
         <aside className="ncaa-leaders" aria-label="Title leaders">
           <section>
             <h2>{decade.label} leaders</h2>
