@@ -4030,8 +4030,68 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
   gap: 1rem;
 }
 
+.bowls-legend .panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 0.75rem;
+}
+
 .bowls-legend .panel-header p {
   max-width: 46rem;
+  flex: 1 1 18rem;
+}
+
+.bowls-legend .panel-header .ghost-btn {
+  margin-left: auto;
+}
+
+.bowls-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bowls-filters button {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  padding: 0.38rem 0.72rem;
+  background: #fffef9;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.bowls-filters button em {
+  font-style: normal;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.82em;
+}
+
+.bowls-filters button:hover {
+  border-color: rgba(31, 107, 69, 0.45);
+}
+
+.bowls-filters button.active {
+  background: var(--turf-deep);
+  border-color: var(--turf-deep);
+  color: #f4fff7;
+}
+
+.bowls-filters button.active em {
+  color: rgba(244, 255, 247, 0.78);
+}
+
+.bowl-slot-col.is-tie-in .bowl-slot.is-empty {
+  border-color: var(--turf);
+  background: rgba(31, 107, 69, 0.08);
+}
+
+.bowl-slot-col.is-tie-in .bowl-slot.is-filled {
+  box-shadow: 0 0 0 2px var(--turf);
 }
 
 .bowls-day {
