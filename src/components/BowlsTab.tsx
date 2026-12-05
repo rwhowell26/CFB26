@@ -4,7 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { TeamLogo } from "@/components/TeamLogo";
 import { shortConferenceName } from "@/lib/conferences";
 import {
+  ALL_BOWL_GAMES,
   BOWL_GAMES,
+  PLAYOFF_GAMES,
   affiliationLabel,
   affiliationSlotCounts,
   assignBowlPick,
@@ -45,37 +47,97 @@ export function BowlsTab({ teams, records, ranks, picks, onChange, search = "" }
   const [tieIn, setTieIn] = useState<BowlAffiliation | null>(null);
   const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
   const filters = useMemo(() => bowlTieInFilters(), []);
+  const playoffVisible = useMemo(
+    () => bowlsMatchingQuery(PLAYOFF_GAMES, search),
+    [search],
+  );
+  const playoffGroups = useMemo(() => groupByDate(playoffVisible), [playoffVisible]);
   const visible = useMemo(
     () => bowlsForTieIn(bowlsMatchingQuery(BOWL_GAMES, search), tieIn),
     [search, tieIn],
   );
   const groups = useMemo(() => groupByDate(visible), [visible]);
+  const playoffFilled = filledSlotCount(picks, PLAYOFF_GAMES);
   const filled = filledSlotCount(picks);
-  const pickerGame = picker ? BOWL_GAMES.find((game) => game.id === picker.bowlId) : null;
+  const anyFilled = playoffFilled + filled > 0;
+  const pickerGame = picker ? ALL_BOWL_GAMES.find((game) => game.id === picker.bowlId) : null;
+  const empty = playoffVisible.length === 0 && groups.length === 0;
 
   return (
     <div className="bowls-wrap">
+      {playoffVisible.length ? (
+        <>
+          <section className="panel bowls-legend bowls-playoff-legend">
+            <header className="panel-header">
+              <div>
+                <p className="eyebrow">2026-27 CFP</p>
+                <h2>Playoff</h2>
+                <p>
+                  {playoffFilled}/22 slots filled · 11 games · first round on campus, then Fiesta,
+                  Cotton, Peach, Rose, Orange, Sugar, and the title game. Last year shows the
+                  bowl-entry record, not the bowl result.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="ghost-btn"
+                disabled={!anyFilled}
+                onClick={() => {
+                  if (!confirm("Clear every bowl pick?")) return;
+                  onChange(clearAllBowlPicks());
+                }}
+              >
+                Clear all
+              </button>
+            </header>
+          </section>
+          {playoffGroups.map((group) => (
+            <section key={`playoff-${group.date}`} className="bowls-day">
+              <h3 className="bowls-day-label">{group.label}</h3>
+              <div className="bowls-day-list">
+                {group.bowls.map((game) => (
+                  <BowlCard
+                    key={game.id}
+                    game={game}
+                    teamsById={teamsById}
+                    teams={teams}
+                    records={records}
+                    ranks={ranks}
+                    picks={picks}
+                    highlightAffiliation={null}
+                    onPick={(slot) => setPicker({ bowlId: game.id, slot })}
+                    onClear={(slot) => onChange(clearBowlPick(picks, game.id, slot))}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+        </>
+      ) : null}
+
       <section className="panel bowls-legend">
         <header className="panel-header">
           <div>
             <p className="eyebrow">2026-27 bowls</p>
-            <h2>Non-CFP field</h2>
+            <h2>Conference bowls</h2>
             <p>
               {filled}/72 slots filled · 36 games · 6-win teams, including CFP participants. Last year
               shows the bowl-entry record, not the bowl result.
             </p>
           </div>
-          <button
-            type="button"
-            className="ghost-btn"
-            disabled={filled === 0}
-            onClick={() => {
-              if (!confirm("Clear every bowl pick?")) return;
-              onChange(clearAllBowlPicks());
-            }}
-          >
-            Clear all
-          </button>
+          {playoffVisible.length ? null : (
+            <button
+              type="button"
+              className="ghost-btn"
+              disabled={!anyFilled}
+              onClick={() => {
+                if (!confirm("Clear every bowl pick?")) return;
+                onChange(clearAllBowlPicks());
+              }}
+            >
+              Clear all
+            </button>
+          )}
         </header>
         <nav className="bowls-filters" aria-label="Conference tie-ins">
           <button
@@ -129,8 +191,10 @@ export function BowlsTab({ teams, records, ranks, picks, onChange, search = "" }
             </div>
           </section>
         ))
-      ) : (
+      ) : empty ? (
         <p className="bowls-empty">No bowls match that search.</p>
+      ) : (
+        <p className="bowls-empty">No conference bowls match that search.</p>
       )}
 
       {picker && pickerGame ? (
@@ -242,7 +306,7 @@ function BowlSlot({
   const record = teamId ? records.get(teamId) : undefined;
   const rank = teamId ? ranks?.get(teamId) : undefined;
   const slotDef = game.slots[slot];
-  const tieIn = slotTieInLabel(slotDef.affiliations);
+  const tieIn = slotTieInLabel(slotDef);
   const fill = team ? teamFillColors(team.color, team.alternateColor, team.id) : undefined;
 
   return (
@@ -331,7 +395,7 @@ function BowlPickerDialog({
   const [showAll, setShowAll] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const slotDef = game.slots[slot];
-  const tieIn = slotTieInLabel(slotDef.affiliations);
+  const tieIn = slotTieInLabel(slotDef);
   const currentId = picksForBowl(picks, game.id)[slot];
   const rows = useMemo(
     () => bowlPickerTeams(teams, records, picks, game, slot, showAll, query),
@@ -457,7 +521,7 @@ function PickerRow({
 
 function bowlNameById(bowlId: string | null): string | null {
   if (!bowlId) return null;
-  return BOWL_GAMES.find((game) => game.id === bowlId)?.name ?? bowlId;
+  return ALL_BOWL_GAMES.find((game) => game.id === bowlId)?.name ?? bowlId;
 }
 
 function groupByDate(games: BowlGame[]): Array<{ date: string; label: string; bowls: BowlGame[] }> {

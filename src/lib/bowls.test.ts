@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  ALL_BOWL_GAMES,
   BOWL_GAMES,
+  PLAYOFF_GAMES,
   affiliationSlotCounts,
   assignBowlPick,
   bowlEligible,
@@ -18,6 +20,7 @@ import {
   matchLastYearTeam,
   sanitizeBowlPicks,
   slotHasAffiliation,
+  slotTieInLabel,
   teamBowlAffiliation,
   teamMatchesAffiliation,
   teamMatchesSlot,
@@ -62,6 +65,42 @@ test("catalog has 36 non-CFP bowls and omits CFP and Celebration", () => {
     assert.equal(game.slots[0].lastYear, undefined);
     assert.equal(game.slots[1].lastYear, undefined);
   }
+});
+
+test("playoff catalog is 11 CFP games above the conference field", () => {
+  assert.equal(PLAYOFF_GAMES.length, 11);
+  assert.equal(ALL_BOWL_GAMES.length, 47);
+  assert.equal(ALL_BOWL_GAMES[0].id, PLAYOFF_GAMES[0].id);
+  const ids = PLAYOFF_GAMES.map((game) => game.id);
+  assert.deepEqual(
+    ids,
+    [
+      "cfp-fr-8-9",
+      "cfp-fr-7-10",
+      "cfp-fr-6-11",
+      "cfp-fr-5-12",
+      "fiesta",
+      "cotton",
+      "peach",
+      "rose",
+      "orange",
+      "sugar",
+      "cfp-championship",
+    ],
+  );
+  const blob = PLAYOFF_GAMES.map((game) => game.name).join(" ").toLowerCase();
+  assert.equal(/celebration/.test(blob), false);
+  const first = PLAYOFF_GAMES.find((game) => game.id === "cfp-fr-5-12")!;
+  assert.equal(slotTieInLabel(first.slots[0]), "No. 5");
+  assert.equal(slotTieInLabel(first.slots[1]), "No. 12");
+  const fiesta = PLAYOFF_GAMES.find((game) => game.id === "fiesta")!;
+  assert.equal(slotTieInLabel(fiesta.slots[0]), "CFP");
+  assert.equal(formatBowlWhen(fiesta), "Wed, Dec 30 · 7:30 PM ET · TNT");
+  const cotton = PLAYOFF_GAMES.find((game) => game.id === "cotton")!;
+  assert.equal(formatBowlWhen(cotton), "Fri, Jan 1 · TBD");
+  assert.ok(bowlsMatchingQuery(PLAYOFF_GAMES, "playoff").length >= 11);
+  assert.ok(bowlsMatchingQuery(PLAYOFF_GAMES, "fiesta").some((game) => game.id === "fiesta"));
+  assert.equal(bowlTieInFilters().includes("cfp"), false);
 });
 
 test("six wins is bowl eligible, including CFP-level records", () => {
@@ -152,12 +191,24 @@ test("sanitizeBowlPicks drops unknown bowls and duplicate teams", () => {
     salute: ["WMU", "WMU"],
     "not-a-bowl": ["X", "Y"],
     potato: ["WMU", "USU"],
+    fiesta: ["IU", "MIA"],
   });
   assert.equal(cleaned["not-a-bowl"], undefined);
   assert.equal(cleaned.salute?.[0], "WMU");
   assert.equal(cleaned.salute?.[1], null);
   assert.equal(cleaned.potato?.[0], null);
   assert.equal(cleaned.potato?.[1], "USU");
+  assert.deepEqual(cleaned.fiesta, ["IU", "MIA"]);
+});
+
+test("a team can occupy only one playoff or conference slot", () => {
+  let picks = assignBowlPick({}, "salute", 0, "IU");
+  picks = assignBowlPick(picks, "fiesta", 0, "IU");
+  assert.equal(picks.salute?.[0] ?? null, null);
+  assert.equal(picks.fiesta?.[0], "IU");
+  assert.equal(filledSlotCount(picks), 0);
+  assert.equal(filledSlotCount(picks, PLAYOFF_GAMES), 1);
+  assert.equal(teamMatchesAffiliation(team("194", B1G), "cfp"), true);
 });
 
 test("search matches bowl names, cities, and tie-ins", () => {

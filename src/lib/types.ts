@@ -118,7 +118,7 @@ export type RankingStore = {
   snapshots: Record<string, WeekSnapshot>;
   pairwise?: PairwiseSession;
   playoffRace?: PlayoffRaceState;
-  /** Projected non-CFP bowl occupants, keyed by bowl id. */
+  /** Projected CFP and non-CFP bowl occupants, keyed by bowl id. */
   bowlPicks?: BowlPicks;
 }
 
