@@ -5,16 +5,23 @@ import { TeamLogo } from "@/components/TeamLogo";
 import { shortConferenceName } from "@/lib/conferences";
 import {
   BOWL_GAMES,
+  affiliationLabel,
+  affiliationSlotCounts,
   assignBowlPick,
   bowlPickerTeams,
+  bowlTieInFilters,
+  bowlsForTieIn,
   bowlsMatchingQuery,
+  clearAllBowlPicks,
   clearBowlPick,
   filledSlotCount,
   formatBowlDate,
   formatBowlWhen,
   matchLastYearTeam,
   picksForBowl,
+  slotHasAffiliation,
   slotTieInLabel,
+  type BowlAffiliation,
   type BowlGame,
   type BowlLastYear,
   type BowlPickerRow,
@@ -35,8 +42,13 @@ type PickerTarget = { bowlId: string; slot: 0 | 1 };
 
 export function BowlsTab({ teams, records, ranks, picks, onChange, search = "" }: Props) {
   const [picker, setPicker] = useState<PickerTarget | null>(null);
+  const [tieIn, setTieIn] = useState<BowlAffiliation | null>(null);
   const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
-  const visible = useMemo(() => bowlsMatchingQuery(BOWL_GAMES, search), [search]);
+  const filters = useMemo(() => bowlTieInFilters(), []);
+  const visible = useMemo(
+    () => bowlsForTieIn(bowlsMatchingQuery(BOWL_GAMES, search), tieIn),
+    [search, tieIn],
+  );
   const groups = useMemo(() => groupByDate(visible), [visible]);
   const filled = filledSlotCount(picks);
   const pickerGame = picker ? BOWL_GAMES.find((game) => game.id === picker.bowlId) : null;
@@ -45,13 +57,54 @@ export function BowlsTab({ teams, records, ranks, picks, onChange, search = "" }
     <div className="bowls-wrap">
       <section className="panel bowls-legend">
         <header className="panel-header">
-          <p className="eyebrow">2026-27 bowls</p>
-          <h2>Non-CFP field</h2>
-          <p>
-            {filled}/72 slots filled · 36 games · 6-win teams, including CFP participants. Last year
-            shows the bowl-entry record, not the bowl result.
-          </p>
+          <div>
+            <p className="eyebrow">2026-27 bowls</p>
+            <h2>Non-CFP field</h2>
+            <p>
+              {filled}/72 slots filled · 36 games · 6-win teams, including CFP participants. Last year
+              shows the bowl-entry record, not the bowl result.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="ghost-btn"
+            disabled={filled === 0}
+            onClick={() => {
+              if (!confirm("Clear every bowl pick?")) return;
+              onChange(clearAllBowlPicks());
+            }}
+          >
+            Clear all
+          </button>
         </header>
+        <nav className="bowls-filters" aria-label="Conference tie-ins">
+          <button
+            type="button"
+            className={tieIn == null ? "active" : ""}
+            onClick={() => setTieIn(null)}
+          >
+            All
+            <em>
+              {filled}/72
+            </em>
+          </button>
+          {filters.map((affiliation) => {
+            const counts = affiliationSlotCounts(picks, affiliation);
+            return (
+              <button
+                key={affiliation}
+                type="button"
+                className={tieIn === affiliation ? "active" : ""}
+                onClick={() => setTieIn(affiliation)}
+              >
+                {affiliationLabel(affiliation)}
+                <em>
+                  {counts.filled}/{counts.total}
+                </em>
+              </button>
+            );
+          })}
+        </nav>
       </section>
 
       {groups.length ? (
@@ -68,6 +121,7 @@ export function BowlsTab({ teams, records, ranks, picks, onChange, search = "" }
                   records={records}
                   ranks={ranks}
                   picks={picks}
+                  highlightAffiliation={tieIn}
                   onPick={(slot) => setPicker({ bowlId: game.id, slot })}
                   onClear={(slot) => onChange(clearBowlPick(picks, game.id, slot))}
                 />
@@ -104,6 +158,7 @@ function BowlCard({
   records,
   ranks,
   picks,
+  highlightAffiliation,
   onPick,
   onClear,
 }: {
@@ -113,6 +168,7 @@ function BowlCard({
   records: Map<string, { wins: number; losses: number }>;
   ranks?: Map<string, number>;
   picks: BowlPicks;
+  highlightAffiliation: BowlAffiliation | null;
   onPick: (slot: 0 | 1) => void;
   onClear: (slot: 0 | 1) => void;
 }) {
@@ -137,6 +193,7 @@ function BowlCard({
           teams={teams}
           records={records}
           ranks={ranks}
+          highlight={highlightAffiliation ? slotHasAffiliation(game.slots[0], highlightAffiliation) : false}
           onPick={() => onPick(0)}
           onClear={() => onClear(0)}
         />
@@ -149,6 +206,7 @@ function BowlCard({
           teams={teams}
           records={records}
           ranks={ranks}
+          highlight={highlightAffiliation ? slotHasAffiliation(game.slots[1], highlightAffiliation) : false}
           onPick={() => onPick(1)}
           onClear={() => onClear(1)}
         />
@@ -165,6 +223,7 @@ function BowlSlot({
   teams,
   records,
   ranks,
+  highlight,
   onPick,
   onClear,
 }: {
@@ -175,6 +234,7 @@ function BowlSlot({
   teams: Team[];
   records: Map<string, { wins: number; losses: number }>;
   ranks?: Map<string, number>;
+  highlight: boolean;
   onPick: () => void;
   onClear: () => void;
 }) {
@@ -186,7 +246,7 @@ function BowlSlot({
   const fill = team ? teamFillColors(team.color, team.alternateColor, team.id) : undefined;
 
   return (
-    <div className="bowl-slot-col">
+    <div className={`bowl-slot-col${highlight ? " is-tie-in" : ""}`}>
       {team && fill ? (
         <div className="bowl-slot is-filled" style={fill}>
           <button type="button" className="bowl-slot-main" onClick={onPick}>

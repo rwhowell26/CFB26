@@ -2,16 +2,22 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   BOWL_GAMES,
+  affiliationSlotCounts,
   assignBowlPick,
   bowlEligible,
+  bowlHasAffiliation,
   bowlPickerTeams,
+  bowlTieInFilters,
+  bowlsForTieIn,
   bowlsMatchingQuery,
+  clearAllBowlPicks,
   clearBowlPick,
   filledSlotCount,
   formatBowlWhen,
   isPac12Legacy,
   matchLastYearTeam,
   sanitizeBowlPicks,
+  slotHasAffiliation,
   teamBowlAffiliation,
   teamMatchesAffiliation,
   teamMatchesSlot,
@@ -159,6 +165,33 @@ test("search matches bowl names, cities, and tie-ins", () => {
   assert.equal(hits.length, 1);
   assert.equal(hits[0].id, "salute");
   assert.ok(bowlsMatchingQuery(BOWL_GAMES, "pac-12 legacy").some((game) => game.id === "alamo"));
+});
+
+test("conference filter lists bowls with that tie-in and tracks slot progress", () => {
+  const filters = bowlTieInFilters();
+  assert.ok(filters.includes("mac"));
+  assert.equal(filters.includes("independent"), false);
+  const mac = bowlsForTieIn(BOWL_GAMES, "mac");
+  assert.ok(mac.some((game) => game.id === "salute"));
+  assert.ok(mac.some((game) => game.id === "boca"));
+  assert.equal(mac.some((game) => game.id === "citrus"), false);
+  const salute = BOWL_GAMES.find((game) => game.id === "salute")!;
+  assert.equal(slotHasAffiliation(salute.slots[0], "mac"), true);
+  assert.equal(slotHasAffiliation(salute.slots[1], "mac"), false);
+  assert.equal(bowlHasAffiliation(salute, "sunbelt"), true);
+  const empty = affiliationSlotCounts({}, "mac");
+  assert.ok(empty.total >= 2);
+  assert.equal(empty.filled, 0);
+  const picked = affiliationSlotCounts(assignBowlPick({}, "salute", 0, "WMU"), "mac");
+  assert.equal(picked.filled, 1);
+  assert.equal(picked.total, empty.total);
+});
+
+test("clear all drops every bowl pick", () => {
+  let picks = assignBowlPick({}, "salute", 0, "WMU");
+  picks = assignBowlPick(picks, "salute", 1, "TROY");
+  assert.ok(filledSlotCount(picks) > 0);
+  assert.equal(filledSlotCount(clearAllBowlPicks()), 0);
 });
 
 test("kickoff line uses Eastern time from the official slate", () => {

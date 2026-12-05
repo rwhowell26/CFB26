@@ -587,6 +587,68 @@ export function slotTieInLabel(affiliations: BowlAffiliation[]): string {
   return affiliations.map(affiliationLabel).join(" / ");
 }
 
+/** Conference chips, in the order they appear on the Bowls tab. */
+export const BOWL_TIE_IN_ORDER: BowlAffiliation[] = [
+  "acc",
+  "sec",
+  "bigten",
+  "big12",
+  "american",
+  "cusa",
+  "mac",
+  "mw",
+  "sunbelt",
+  "pac12",
+  "pac12-legacy",
+  "independent",
+  "g6",
+];
+
+export function bowlTieInFilters(games: BowlGame[] = BOWL_GAMES): BowlAffiliation[] {
+  const used = new Set<BowlAffiliation>();
+  for (const game of games) {
+    for (const item of game.slots) {
+      for (const affiliation of item.affiliations) used.add(affiliation);
+    }
+  }
+  return BOWL_TIE_IN_ORDER.filter((affiliation) => used.has(affiliation));
+}
+
+export function slotHasAffiliation(slotDef: BowlSlot, affiliation: BowlAffiliation): boolean {
+  return slotDef.affiliations.includes(affiliation);
+}
+
+export function bowlHasAffiliation(game: BowlGame, affiliation: BowlAffiliation): boolean {
+  return game.slots.some((item) => slotHasAffiliation(item, affiliation));
+}
+
+export function bowlsForTieIn(games: BowlGame[], affiliation: BowlAffiliation | null): BowlGame[] {
+  if (!affiliation) return games;
+  return games.filter((game) => bowlHasAffiliation(game, affiliation));
+}
+
+export function affiliationSlotCounts(
+  picks: BowlPicks,
+  affiliation: BowlAffiliation,
+  games: BowlGame[] = BOWL_GAMES,
+): { filled: number; total: number } {
+  let filled = 0;
+  let total = 0;
+  for (const game of games) {
+    const slots = picksForBowl(picks, game.id);
+    for (const index of [0, 1] as const) {
+      if (!slotHasAffiliation(game.slots[index], affiliation)) continue;
+      total += 1;
+      if (slots[index]) filled += 1;
+    }
+  }
+  return { filled, total };
+}
+
+export function clearAllBowlPicks(): BowlPicks {
+  return emptyBowlPicks();
+}
+
 export function bowlEligible(record: { wins: number; losses: number }): boolean {
   return record.wins >= 6;
 }
