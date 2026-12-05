@@ -5224,6 +5224,9 @@ body:has(.ncaa-mode) .sport-bar {
 }
 
 .ncaa-national {
+  --ncaa-sport-col: 9.6rem;
+  --ncaa-year-col: 6.2rem;
+  --ncaa-decade-head: 1.85rem;
   display: grid;
   gap: 1rem;
 }
@@ -5322,6 +5325,40 @@ body:has(.ncaa-mode) .sport-bar {
   );
 }
 
+.ncaa-year-shift {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.ncaa-year-shift button {
+  width: 2rem;
+  height: 2rem;
+  border: 1px solid var(--line);
+  background: #fffef9;
+  color: var(--ink);
+  border-radius: 999px;
+  cursor: pointer;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.ncaa-year-shift button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ncaa-visible-year {
+  min-width: 5.4rem;
+  padding: 0 0.15rem;
+  text-align: center;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-weight: 700;
+  font-size: 1.02rem;
+  letter-spacing: 0.02em;
+}
+
 .ncaa-decades,
 .ncaa-seasons {
   display: flex;
@@ -5386,39 +5423,31 @@ body:has(.ncaa-mode) .sport-bar {
   min-width: 0;
 }
 
-.ncaa-decades-stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1.35rem;
-  min-width: 0;
-  padding-bottom: 72vh;
-}
-
-.ncaa-decade-block,
+.ncaa-chart,
 .ncaa-grid-scroll {
   min-width: 0;
   max-width: 100%;
 }
 
-.ncaa-decade-block {
-  scroll-margin-top: 6.5rem;
+.ncaa-chart {
+  display: grid;
+  gap: 0.45rem;
 }
 
-.ncaa-decade-head {
+.ncaa-chart-head {
   display: flex;
   flex-wrap: wrap;
   gap: 0.55rem;
   align-items: baseline;
-  margin: 0 0 0.45rem;
 }
 
-.ncaa-decade-head h2 {
+.ncaa-chart-head h2 {
   margin: 0;
   font-family: var(--font-display), "Barlow Condensed", sans-serif;
   font-size: 1.45rem;
 }
 
-.ncaa-decade-head p {
+.ncaa-chart-head p {
   margin: 0;
   color: var(--muted);
   font-size: 0.88rem;
@@ -5426,21 +5455,38 @@ body:has(.ncaa-mode) .sport-bar {
 
 .ncaa-grid-scroll {
   min-width: 0;
-  overflow-x: auto;
+  height: min(78vh, calc(100vh - 11rem));
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: calc(var(--ncaa-sport-col) + 0.65rem);
+  container-type: inline-size;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: var(--panel);
   box-shadow: var(--shadow);
+  opacity: 0;
+}
+
+.ncaa-grid-scroll.is-ready {
+  opacity: 1;
+}
+
+.ncaa-grid-scroll:focus-visible {
+  outline: 2px solid #0b1f44;
+  outline-offset: 2px;
 }
 
 .ncaa-grid {
-  --ncaa-sport-col: 9.6rem;
-  --ncaa-year-col: 6.2rem;
   display: grid;
   width: max-content;
   min-width: 100%;
   gap: 0.28rem;
   padding: 0.65rem;
+  padding-right: max(
+    0.65rem,
+    calc(100cqw - var(--ncaa-sport-col) - var(--ncaa-year-col) - 1.6rem)
+  );
 }
 
 .ncaa-season-block {
@@ -5466,18 +5512,64 @@ body:has(.ncaa-mode) .sport-bar {
   padding: 0.45rem 0.5rem;
 }
 
+.ncaa-grid-corner {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  z-index: 6;
+  top: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+.ncaa-decade-span {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  min-height: var(--ncaa-decade-head);
+  padding: 0.18rem 0.35rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #0b1f44;
+  background:
+    linear-gradient(#d9d0bc, #d9d0bc) 100% 50% / 1px 70% no-repeat,
+    #efe8d8;
+}
+
+.ncaa-decade-span span {
+  position: sticky;
+  left: calc(var(--ncaa-sport-col) + 0.85rem);
+}
+
 .ncaa-year-head {
+  position: sticky;
+  top: var(--ncaa-decade-head);
+  z-index: 3;
+  background: #fbf8f1;
   text-align: center;
   padding: 0.4rem 0.2rem;
   font-size: 0.92rem;
   letter-spacing: 0.02em;
   color: #0b1f44;
+  scroll-snap-align: start;
 }
 
 .ncaa-year-head.is-current,
 .ncaa-cell.is-current {
   box-shadow: inset 0 0 0 2px #c5a354;
   border-radius: 10px;
+}
+
+.ncaa-year-head.is-decade-start,
+.ncaa-cell.is-decade-start {
+  box-shadow: inset 2px 0 0 rgba(11, 31, 68, 0.2);
+}
+
+.ncaa-year-head.is-current.is-decade-start,
+.ncaa-cell.is-current.is-decade-start {
+  box-shadow: inset 0 0 0 2px #c5a354, inset 2px 0 0 rgba(11, 31, 68, 0.2);
 }
 
 .ncaa-season-label {
@@ -5546,6 +5638,20 @@ button.ncaa-cell:hover,
 
 .ncaa-cell.is-empty {
   background: rgba(11, 31, 68, 0.035);
+}
+
+.ncaa-cell.is-blank {
+  background: rgba(11, 31, 68, 0.02);
+}
+
+.ncaa-cell.is-blank:hover,
+.ncaa-cell.is-blank:focus-visible {
+  color: var(--muted);
+}
+
+.ncaa-cell.is-blank:hover::after,
+.ncaa-cell.is-blank:focus-visible::after {
+  content: "+";
 }
 
 .ncaa-cell.is-future {
@@ -5625,7 +5731,7 @@ button.ncaa-cell:hover,
   gap: 0.85rem;
   position: sticky;
   top: 4.6rem;
-  max-height: calc(100vh - 5.2rem);
+  max-height: min(78vh, calc(100vh - 11rem));
   overflow: auto;
 }
 
@@ -5773,10 +5879,18 @@ button.ncaa-cell:hover,
     font-size: 2.4rem;
   }
 
+  .ncaa-national,
   .ncaa-grid {
     --ncaa-sport-col: 4.8rem;
     --ncaa-year-col: 4.55rem;
+  }
+
+  .ncaa-grid {
     padding: 0.45rem;
+  }
+
+  .ncaa-grid-scroll {
+    height: min(70vh, calc(100vh - 12rem));
   }
 
   .ncaa-tile {

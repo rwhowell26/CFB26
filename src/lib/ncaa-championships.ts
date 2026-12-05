@@ -97,7 +97,17 @@ export const NCAA_DECADES: NcaaDecade[] = NCAA_NATIONAL_DATA.decades.map((decade
   years: [...decade.years],
 }));
 
+/** Oldest decade first, so years read left-to-right as one timeline. */
+export const NCAA_CHRONO_DECADES: NcaaDecade[] = [...NCAA_DECADES].reverse();
+
+export const NCAA_YEARS: string[] = NCAA_CHRONO_DECADES.flatMap((decade) => decade.years);
+
 export const NCAA_CURRENT_DECADE_ID = NCAA_DECADES[0]?.id ?? "2019";
+
+const YEAR_TO_DECADE = new Map<string, NcaaDecade>();
+for (const decade of NCAA_DECADES) {
+  for (const year of decade.years) YEAR_TO_DECADE.set(year, decade);
+}
 
 const SPORT_IDS = new Set(NCAA_SPORTS.map((sport) => sport.id));
 const YEAR_RE = /^\d{4}-\d{2,4}$/;
@@ -125,6 +135,14 @@ export function sportById(id: string): NcaaSport | null {
 
 export function decadeById(id: string): NcaaDecade {
   return NCAA_DECADES.find((decade) => decade.id === id) ?? NCAA_DECADES[0];
+}
+
+export function decadeForYear(year: string): NcaaDecade {
+  return YEAR_TO_DECADE.get(year) ?? NCAA_DECADES[0];
+}
+
+export function isDecadeStartYear(year: string): boolean {
+  return YEAR_TO_DECADE.get(year)?.years[0] === year;
 }
 
 export function currentAcademicYear(now = new Date()): string {
@@ -267,12 +285,31 @@ export function titleCell(
   return { kind: "empty" };
 }
 
+export function sportHasDataInYears(
+  sportId: string,
+  years: readonly string[],
+  overrides?: NcaaTitleOverrides | null,
+): boolean {
+  return years.some((year) => titleCell(sportId, year, overrides).kind !== "empty");
+}
+
 export function sportHasDataInDecade(
   sportId: string,
   decade: NcaaDecade,
   overrides?: NcaaTitleOverrides | null,
 ): boolean {
-  return decade.years.some((year) => titleCell(sportId, year, overrides).kind !== "empty");
+  return sportHasDataInYears(sportId, decade.years, overrides);
+}
+
+export function sportsForYears(
+  years: readonly string[],
+  season: NcaaSeason | "all" = "all",
+  overrides?: NcaaTitleOverrides | null,
+): NcaaSport[] {
+  return NCAA_SPORTS.filter((sport) => {
+    if (season !== "all" && sport.season !== season) return false;
+    return sportHasDataInYears(sport.id, years, overrides);
+  });
 }
 
 export function sportsForDecade(
@@ -280,10 +317,7 @@ export function sportsForDecade(
   season: NcaaSeason | "all" = "all",
   overrides?: NcaaTitleOverrides | null,
 ): NcaaSport[] {
-  return NCAA_SPORTS.filter((sport) => {
-    if (season !== "all" && sport.season !== season) return false;
-    return sportHasDataInDecade(sport.id, decade, overrides);
-  });
+  return sportsForYears(decade.years, season, overrides);
 }
 
 export function sportsBySeason(sports: readonly NcaaSport[]): { season: NcaaSeason; sports: NcaaSport[] }[] {

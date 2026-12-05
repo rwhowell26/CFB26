@@ -1,18 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  NCAA_CHRONO_DECADES,
   NCAA_DECADES,
   NCAA_SPORTS,
+  NCAA_YEARS,
   applyTitleOverride,
+  compareAcademicYears,
   currentAcademicYear,
   decadeById,
+  decadeForYear,
   formatYearLabel,
+  isDecadeStartYear,
   latestChampions,
   schoolCountWithTitles,
   schoolTitleCount,
   splitChampionNames,
   sportHasDataInDecade,
   sportsForDecade,
+  sportsForYears,
   titleCell,
   titleLeaders,
   totalTitles,
@@ -131,6 +137,28 @@ test("old decades hide sports that did not exist yet", () => {
   const sports = sportsForDecade(founding);
   assert.deepEqual(sports.map((sport) => sport.id), ["Football"]);
   assert.equal(sportHasDataInDecade("Basketball", founding), false);
+});
+
+test("years form one chronological timeline across every decade", () => {
+  assert.equal(NCAA_CHRONO_DECADES[0]?.label, "1870s");
+  assert.equal(NCAA_CHRONO_DECADES.at(-1)?.label, "2020s");
+  assert.equal(NCAA_YEARS[0], "1869-70");
+  assert.equal(NCAA_YEARS.at(-1), "2028-29");
+  assert.equal(
+    NCAA_YEARS.length,
+    NCAA_DECADES.reduce((total, decade) => total + decade.years.length, 0),
+  );
+  for (let index = 1; index < NCAA_YEARS.length; index += 1) {
+    assert.ok(compareAcademicYears(NCAA_YEARS[index - 1] ?? "", NCAA_YEARS[index] ?? "") < 0);
+  }
+  assert.equal(decadeForYear("1869-70").label, "1870s");
+  assert.equal(decadeForYear("2025-26").label, "2020s");
+  assert.equal(decadeForYear("2009-2010").label, "2010s");
+  assert.equal(isDecadeStartYear("1869-70"), true);
+  assert.equal(isDecadeStartYear("1870-71"), false);
+  const timeline = sportsForYears(NCAA_YEARS);
+  assert.equal(timeline.length, NCAA_SPORTS.length);
+  assert.ok(timeline.some((sport) => sport.id === "Basketball"));
 });
 
 test("year labels compress 2009-2010", () => {
