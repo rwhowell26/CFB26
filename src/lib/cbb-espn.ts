@@ -1,4 +1,5 @@
 import { normalizeHex } from "./team-colors";
+import { applyCbbGameOverrides, applyCbbRecordOverrides, LSU_CBB_ID } from "./cbb-overrides";
 import { CBB_SEASON_YEAR } from "./cbb-season";
 import { fetchCbbMetrics } from "./cbb-feeds";
 import { emptyMetrics } from "./cbb-metrics";
@@ -101,10 +102,11 @@ export async function fetchCbbPayload(year = CBB_SEASON_YEAR): Promise<{
   metrics: Record<string, CbbTeamMetrics>;
   conferences: string[];
 }> {
-  return cachedFetch(`cbb-standings-${year}-v3`, 5 * 60 * 1000, async () => {
-    const [data, colors] = await Promise.all([
+  return cachedFetch(`cbb-standings-${year}-v4`, 5 * 60 * 1000, async () => {
+    const [data, colors, lsuGames] = await Promise.all([
       getJson<StandingsNode>(`${ESPN_V2}/standings?group=50&season=${year}`),
       fetchTeamColorMap(),
+      fetchOneCbbSchedule(LSU_CBB_ID, year).catch(() => [] as CbbPlayedGame[]),
     ]);
 
     const teams: CbbTeam[] = [];
@@ -138,16 +140,17 @@ export async function fetchCbbPayload(year = CBB_SEASON_YEAR): Promise<{
     };
 
     walk(data);
-    teams.sort((a, b) => a.name.localeCompare(b.name));
+    const adjusted = applyCbbRecordOverrides(teams, lsuGames);
+    adjusted.sort((a, b) => a.name.localeCompare(b.name));
     let liveMetrics = metrics;
     try {
-      liveMetrics = await fetchCbbMetrics(teams);
+      liveMetrics = await fetchCbbMetrics(adjusted);
     } catch {
       liveMetrics = metrics;
     }
     return {
       season: year,
-      teams,
+      teams: adjusted,
       metrics: liveMetrics,
       conferences: [...new Set(conferences)],
     };
@@ -240,5 +243,5 @@ export async function fetchCbbSchedules(
   const lists = await Promise.all(unique.map((id) => fetchOneCbbSchedule(id, year)));
   const byId = new Map<string, CbbPlayedGame>();
   for (const game of lists.flat()) byId.set(game.id, game);
-  return [...byId.values()];
+  return applyCbbGameOverrides([...byId.values()]);
 }
