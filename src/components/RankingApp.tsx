@@ -14,7 +14,7 @@ import { RecommendPanel } from "@/components/RecommendPanel";
 import { PlayoffRaceTab } from "@/components/PlayoffRaceTab";
 import { SlateTab } from "@/components/SlateTab";
 import { SosTab } from "@/components/SosTab";
-import { emptyBowlPicks } from "@/lib/bowls";
+import { emptyBowlFlags, emptyBowlPicks } from "@/lib/bowls";
 import {
   emptyPlayoffRace,
   fillEliminatedDates,
@@ -772,7 +772,8 @@ export function RankingApp() {
           records={records}
           ranks={ranks}
           picks={store.bowlPicks ?? emptyBowlPicks()}
-          onChange={(bowlPicks) => setStore({ ...store, bowlPicks })}
+          flags={store.bowlFlags ?? emptyBowlFlags()}
+          onChange={({ picks, flags }) => setStore({ ...store, bowlPicks: picks, bowlFlags: flags })}
           search={search}
         />
       ) : null}

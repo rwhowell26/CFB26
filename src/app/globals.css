@@ -4098,6 +4098,15 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
   box-shadow: 0 0 0 2px var(--turf);
 }
 
+.bowl-slot-col.is-tie-in .bowl-slot.is-filled.is-locked,
+.bowl-slot.is-locked {
+  box-shadow: 0 0 0 2px var(--cfp-gold);
+}
+
+.bowl-slot.is-correct:not(.is-locked) {
+  box-shadow: 0 0 0 2px var(--turf);
+}
+
 .bowls-day {
   display: grid;
   gap: 0.65rem;
@@ -4193,6 +4202,7 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
 
 .bowl-slot-copy strong {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 0.35rem;
   font-size: 1rem;
@@ -4203,6 +4213,23 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
   font-style: normal;
   font-size: 0.78rem;
   opacity: 0.8;
+}
+
+.bowl-slot-tag {
+  font-style: normal;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.08rem 0.32rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 22%, transparent);
+  opacity: 1;
+  flex: none;
+}
+
+.bowl-slot-tag.is-correct {
+  background: color-mix(in srgb, var(--turf) 28%, transparent);
 }
 
 .bowl-slot-copy span {
@@ -4237,6 +4264,44 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
 
 .bowl-slot-clear:hover {
   opacity: 1;
+}
+
+.bowl-slot-main.is-locked {
+  cursor: default;
+}
+
+.bowl-slot-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.bowl-slot-marks button {
+  display: inline-flex;
+  align-items: baseline;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  padding: 0.22rem 0.58rem;
+  background: #fffef9;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.82rem;
+}
+
+.bowl-slot-marks button:hover {
+  border-color: rgba(31, 107, 69, 0.45);
+}
+
+.bowl-slot-marks button.active {
+  background: var(--turf-deep);
+  border-color: var(--turf-deep);
+  color: #f4fff7;
+}
+
+.bowl-slot-marks button.is-lock.active {
+  background: var(--cfp-gold);
+  border-color: var(--cfp-gold);
+  color: #1a1408;
 }
 
 .bowl-last-year {
@@ -4326,13 +4391,19 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
   cursor: pointer;
 }
 
-.bowl-picker-row:hover,
+.bowl-picker-row:hover:not(:disabled):not(.is-locked),
 .bowl-picker-row.is-selected {
   border-color: var(--turf);
 }
 
 .bowl-picker-row.is-selected {
   background: rgba(31, 107, 69, 0.1);
+}
+
+.bowl-picker-row.is-locked,
+.bowl-picker-row:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
 }
 
 @media (max-width: 720px) {

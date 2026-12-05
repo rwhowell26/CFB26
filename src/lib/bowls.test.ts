@@ -12,18 +12,26 @@ import {
   bowlTieInFilters,
   bowlsForTieIn,
   bowlsMatchingQuery,
+  clearAllBowlBoard,
   clearAllBowlPicks,
   clearBowlPick,
+  flaggedSlotCount,
   filledSlotCount,
   formatBowlWhen,
   isPac12Legacy,
   matchLastYearTeam,
+  placeBowlPick,
+  removeBowlPick,
+  sanitizeBowlFlags,
   sanitizeBowlPicks,
+  slotFlags,
   slotHasAffiliation,
   slotTieInLabel,
   teamBowlAffiliation,
   teamMatchesAffiliation,
   teamMatchesSlot,
+  toggleBowlCorrect,
+  toggleBowlLock,
 } from "./bowls.ts";
 import type { Team } from "./types.ts";
 
@@ -255,4 +263,94 @@ test("Sun Belt slot matching uses East/West ESPN names", () => {
   const salute = BOWL_GAMES.find((game) => game.id === "salute")!;
   assert.equal(teamMatchesSlot(troy, salute.slots[1]), true);
   assert.equal(teamMatchesAffiliation(troy, "sunbelt"), true);
+});
+
+test("lock and correct are independent marks on a filled slot", () => {
+  const picks = assignBowlPick({}, "salute", 0, "WMU");
+  assert.equal(slotFlags({}, "salute", 0).locked, undefined);
+  let flags = toggleBowlLock(picks, {}, "salute", 0);
+  assert.equal(slotFlags(flags, "salute", 0).locked, true);
+  assert.equal(slotFlags(flags, "salute", 0).correct, undefined);
+  flags = toggleBowlCorrect(picks, flags, "salute", 0);
+  assert.equal(slotFlags(flags, "salute", 0).locked, true);
+  assert.equal(slotFlags(flags, "salute", 0).correct, true);
+  flags = toggleBowlLock(picks, flags, "salute", 0);
+  assert.equal(slotFlags(flags, "salute", 0).locked, undefined);
+  assert.equal(slotFlags(flags, "salute", 0).correct, true);
+  assert.equal(flaggedSlotCount(flags, "locked"), 0);
+  assert.equal(flaggedSlotCount(flags, "correct"), 1);
+});
+
+test("empty slots cannot be locked or marked correct", () => {
+  const flags = toggleBowlLock({}, toggleBowlCorrect({}, {}, "salute", 1), "salute", 1);
+  assert.deepEqual(flags, {});
+});
+
+test("a locked team stays in its bowl until unlocked", () => {
+  const picks = assignBowlPick({}, "salute", 0, "WMU");
+  const flags = toggleBowlLock(picks, {}, "salute", 0);
+  const blockedMove = placeBowlPick(picks, flags, "potato", 0, "WMU");
+  assert.equal(blockedMove.picks.salute?.[0], "WMU");
+  assert.equal(blockedMove.picks.potato?.[0] ?? null, null);
+  const blockedReplace = placeBowlPick(picks, flags, "salute", 0, "OHIO");
+  assert.equal(blockedReplace.picks.salute?.[0], "WMU");
+  const blockedClear = removeBowlPick(picks, flags, "salute", 0);
+  assert.equal(blockedClear.picks.salute?.[0], "WMU");
+  const unlocked = toggleBowlLock(picks, flags, "salute", 0);
+  const moved = placeBowlPick(picks, unlocked, "potato", 0, "WMU");
+  assert.equal(moved.picks.salute?.[0] ?? null, null);
+  assert.equal(moved.picks.potato?.[0], "WMU");
+  assert.deepEqual(moved.flags, {});
+});
+
+test("replacing a pick drops lock and correct on that slot", () => {
+  const picks = assignBowlPick({}, "salute", 0, "WMU");
+  let flags = toggleBowlLock(picks, {}, "salute", 0);
+  flags = toggleBowlCorrect(picks, flags, "salute", 0);
+  flags = toggleBowlLock(picks, flags, "salute", 0);
+  const next = placeBowlPick(picks, flags, "salute", 0, "OHIO");
+  assert.equal(next.picks.salute?.[0], "OHIO");
+  assert.deepEqual(next.flags, {});
+});
+
+test("sanitizeBowlFlags drops unknown bowls and empty slots", () => {
+  const picks = assignBowlPick({}, "salute", 0, "WMU");
+  const cleaned = sanitizeBowlFlags(
+    {
+      salute: [{ locked: true, correct: true }, { locked: true }],
+      "not-a-bowl": [{ locked: true }, {}],
+      potato: [{ locked: true }, { correct: true }],
+      fiesta: [null, { locked: true, correct: false }],
+    },
+    picks,
+  );
+  assert.deepEqual(cleaned.salute, [{ locked: true, correct: true }, {}]);
+  assert.equal(cleaned["not-a-bowl"], undefined);
+  assert.equal(cleaned.potato, undefined);
+  assert.equal(cleaned.fiesta, undefined);
+});
+
+test("clear all drops picks and lock/correct marks", () => {
+  const picks = assignBowlPick({}, "salute", 0, "WMU");
+  const flags = toggleBowlCorrect(picks, toggleBowlLock(picks, {}, "salute", 0), "salute", 0);
+  const cleared = clearAllBowlBoard();
+  assert.equal(filledSlotCount(cleared.picks), 0);
+  assert.deepEqual(cleared.flags, {});
+  assert.equal(flaggedSlotCount(flags, "locked"), 1);
+});
+
+test("picker rows mark teams locked in another bowl", () => {
+  const salute = BOWL_GAMES.find((game) => game.id === "salute")!;
+  const potato = BOWL_GAMES.find((game) => game.id === "potato")!;
+  const teams = [
+    team("2711", MAC, { name: "Western Michigan", shortName: "W Michigan", abbreviation: "WMU" }),
+  ];
+  const records = new Map([["2711", { wins: 8, losses: 4 }]]);
+  const picks = assignBowlPick({}, "salute", 0, "2711");
+  const flags = toggleBowlLock(picks, {}, "salute", 0);
+  const locked = bowlPickerTeams(teams, records, picks, potato, 0, true, "", flags);
+  assert.equal(locked[0]?.locked, true);
+  assert.equal(locked[0]?.assignedBowlId, "salute");
+  const open = bowlPickerTeams(teams, records, picks, potato, 0, true);
+  assert.equal(open[0]?.locked, false);
 });

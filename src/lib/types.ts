@@ -120,10 +120,22 @@ export type RankingStore = {
   playoffRace?: PlayoffRaceState;
   /** Projected CFP and non-CFP bowl occupants, keyed by bowl id. */
   bowlPicks?: BowlPicks;
+  /** Official lock and pick-was-correct marks, keyed by bowl id. */
+  bowlFlags?: BowlFlags;
 }
 
 /** Two clickable slots per bowl; a team can occupy only one slot. */
 export type BowlPicks = Record<string, [string | null, string | null]>;
+
+/** Per-slot marks on a bowl pick. */
+export type BowlSlotFlags = {
+  /** The team is the official selection for this bowl. */
+  locked?: boolean;
+  /** The projected pick matched the actual selection. */
+  correct?: boolean;
+};
+
+export type BowlFlags = Record<string, [BowlSlotFlags, BowlSlotFlags]>;
 
 export type PlayoffStatus = "destiny" | "alive" | "clinched" | "out-loss" | "eliminated";
 
