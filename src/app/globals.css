@@ -436,7 +436,7 @@ input[type="password"],
 }
 
 .team-name {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .team-meta {
@@ -2416,8 +2416,8 @@ input[type="password"],
 .sport-slider {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  width: min(28rem, 100%);
+  grid-template-columns: repeat(3, 1fr);
+  width: min(40rem, 100%);
   margin: 0 auto;
   padding: 0.18rem;
   border: 1px solid var(--line);
@@ -2431,7 +2431,7 @@ input[type="password"],
   top: 0.18rem;
   bottom: 0.18rem;
   left: 0.18rem;
-  width: calc(50% - 0.18rem);
+  width: calc((100% - 0.36rem) / 3);
   border-radius: 999px;
   background: var(--turf-deep);
   transition: transform 180ms ease;
@@ -2442,16 +2442,21 @@ input[type="password"],
   transform: translateX(100%);
 }
 
+.sport-slider.sport-wc .sport-slider-pill {
+  transform: translateX(200%);
+}
+
 .sport-slider button {
   position: relative;
   z-index: 1;
   border: 0;
   background: transparent;
-  padding: 0.5rem 0.8rem;
+  padding: 0.5rem 0.55rem;
   border-radius: 999px;
   font-weight: 600;
   cursor: pointer;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .sport-slider button.active {
@@ -2838,7 +2843,7 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
 }
 
 .cbb-compare-val {
-  font-weight: 650;
+  font-weight: 600;
   font-size: 1.22rem;
 }
 
@@ -4323,7 +4328,7 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
 
 .bowl-last-year strong {
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .bowl-last-year em {
@@ -4363,7 +4368,7 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
   border: 0;
   background: transparent;
   color: var(--turf-deep);
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
   padding: 0;
   text-decoration: underline;
@@ -4413,5 +4418,359 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
 
   .bowl-vs {
     display: none;
+  }
+}
+
+body:has(.wc-mode.is-overview) {
+  overflow: hidden;
+  height: 100dvh;
+}
+
+body:has(.wc-mode.is-overview) main {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+body:has(.wc-mode.is-overview) .sport-bar {
+  flex: none;
+  padding: 0.35rem 0.7rem 0.12rem;
+}
+
+.wc-mode {
+  width: min(1680px, calc(100% - 1rem));
+  padding-top: 0.2rem;
+  padding-bottom: 0.4rem;
+}
+
+.wc-mode.is-overview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.wc-mode .brand {
+  font-size: 1.85rem;
+}
+
+.wc-mode .brand-block h1 {
+  font-size: 1.05rem;
+}
+
+.wc-mode .tagline {
+  margin-top: 0.15rem;
+  font-size: 0.82rem;
+  max-width: none;
+}
+
+.wc-mode .topbar {
+  margin-bottom: 0.35rem;
+}
+
+.wc-mode .tabs {
+  gap: 0.3rem;
+  margin-bottom: 0.4rem;
+}
+
+.wc-mode .tabs button {
+  padding: 0.28rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.wc-overview {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.wc-federations {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.wc-col {
+  --fed: var(--turf-deep);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.wc-col[data-fed="uefa"] {
+  --fed: #1d4f91;
+}
+
+.wc-col[data-fed="caf"] {
+  --fed: #c45c12;
+}
+
+.wc-col[data-fed="afc"] {
+  --fed: #b42318;
+}
+
+.wc-col[data-fed="conmebol"] {
+  --fed: #1f6b45;
+}
+
+.wc-col[data-fed="concacaf"] {
+  --fed: #9b2335;
+}
+
+.wc-col[data-fed="ofc"] {
+  --fed: #0e7490;
+}
+
+.wc-col-head {
+  display: grid;
+  gap: 0.05rem;
+  width: 100%;
+  margin: 0;
+  padding: 0.4rem 0.5rem 0.38rem;
+  border: 0;
+  background: var(--fed);
+  color: #f7fbff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wc-col-abbr {
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.wc-col-region,
+.wc-col-count,
+.wc-col-open {
+  font-size: 0.68rem;
+  line-height: 1.2;
+  opacity: 0.88;
+}
+
+.wc-slots {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 0.22rem;
+  list-style: none;
+  margin: 0;
+  padding: 0.35rem 0.32rem 0.2rem;
+}
+
+.wc-col[data-fed="ofc"] .wc-slots {
+  grid-template-columns: 1fr;
+}
+
+.wc-slot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 0 0.28rem;
+  min-height: 0;
+  padding: 0.18rem 0.32rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffef9;
+}
+
+.wc-slot-index {
+  grid-row: 1 / span 2;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1;
+}
+
+.wc-slot-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wc-slot-tag {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fed, var(--turf-deep));
+}
+
+.wc-slot.is-open .wc-slot-label {
+  min-height: 0.7rem;
+}
+
+.wc-slot.is-host {
+  background: rgba(197, 163, 84, 0.22);
+  border-color: rgba(197, 163, 84, 0.7);
+}
+
+.wc-slot.is-host .wc-slot-index {
+  color: #8a6a22;
+}
+
+.wc-slot.is-playoff {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(138, 75, 22, 0.08),
+    rgba(138, 75, 22, 0.08) 6px,
+    rgba(255, 254, 249, 0.9) 6px,
+    rgba(255, 254, 249, 0.9) 12px
+  );
+  border-style: dashed;
+  border-color: var(--warn);
+}
+
+.wc-slot.is-playoff .wc-slot-index,
+.wc-slot.is-playoff .wc-slot-tag {
+  color: var(--warn);
+}
+
+.wc-col-open {
+  margin: 0;
+  padding: 0.12rem 0.45rem 0.32rem;
+  color: var(--muted);
+}
+
+.wc-playoff-bar {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1.4fr) minmax(0, 1.1fr) minmax(12rem, 0.9fr);
+  gap: 0.7rem;
+  align-items: center;
+  padding: 0.45rem 0.7rem;
+  background: var(--panel);
+  border: 1px dashed var(--warn);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+
+.wc-playoff-copy h2 {
+  margin: 0;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.05rem;
+  letter-spacing: 0.02em;
+}
+
+.wc-playoff-copy p {
+  margin: 0.12rem 0 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.wc-playoff-feeders,
+.wc-playoff-spots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wc-playoff-feeders li,
+.wc-playoff-feeders button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffef9;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.wc-playoff-feeders button {
+  padding: 0.22rem 0.55rem;
+  cursor: pointer;
+}
+
+.wc-playoff-feeders .is-extra {
+  padding: 0.22rem 0.55rem;
+  border-style: dashed;
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.wc-playoff-spots .wc-slot {
+  min-width: 7.5rem;
+  flex: 1;
+}
+
+.wc-stub {
+  max-width: 40rem;
+}
+
+.wc-stub h2 {
+  margin: 0.1rem 0 0.4rem;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 2rem;
+}
+
+.wc-stub-kicker {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.wc-stub-note {
+  margin: 0.85rem 0 0;
+  font-weight: 600;
+}
+
+@media (max-width: 1100px) {
+  body:has(.wc-mode.is-overview) {
+    overflow: auto;
+    height: auto;
+  }
+
+  .wc-mode.is-overview {
+    height: auto;
+    overflow: visible;
+  }
+
+  .wc-federations {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .wc-playoff-bar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .wc-federations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sport-slider {
+    width: min(100%, 24rem);
+  }
+
+  .sport-slider button {
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+    font-size: 0.78rem;
   }
 }

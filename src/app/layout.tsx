@@ -15,9 +15,9 @@ const sans = Source_Sans_3({
 });
 
 export const metadata: Metadata = {
-  title: "CFB26 / CBB Bracketology",
+  title: "CFB26 / CBB / World Cup 2030",
   description:
-    "Private FBS ranking workspace and men's college basketball bracketology.",
+    "Private FBS ranking workspace, men's college basketball bracketology, and 2030 World Cup qualifying.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

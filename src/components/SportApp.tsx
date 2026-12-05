@@ -4,11 +4,14 @@ import { useCallback, useEffect, useState } from "react";
 import { BasketballApp } from "@/components/BasketballApp";
 import { RankingApp } from "@/components/RankingApp";
 import { SportSwitcher } from "@/components/SportSwitcher";
+import { WorldCupApp } from "@/components/WorldCupApp";
 import { SPORT_STORAGE_KEY, type SportId } from "@/lib/cbb-season";
 
 function readSport(): SportId {
   if (typeof window === "undefined") return "cfb";
-  return window.localStorage.getItem(SPORT_STORAGE_KEY) === "cbb" ? "cbb" : "cfb";
+  const stored = window.localStorage.getItem(SPORT_STORAGE_KEY);
+  if (stored === "cbb" || stored === "wc") return stored;
+  return "cfb";
 }
 
 export function SportApp() {
@@ -26,7 +29,7 @@ export function SportApp() {
   return (
     <>
       <SportSwitcher sport={sport} onChange={changeSport} />
-      {sport === "cbb" ? <BasketballApp /> : <RankingApp />}
+      {sport === "cbb" ? <BasketballApp /> : sport === "wc" ? <WorldCupApp /> : <RankingApp />}
     </>
   );
 }
