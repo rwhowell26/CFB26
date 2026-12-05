@@ -38,7 +38,7 @@ export const LOCK_SIZE = FIELD_SIZE + FIRST_FOUR_OUT + NEXT_FOUR_OUT;
 /** Completed seed-list spots shown beside the current compare. */
 export const COMPLETED_ABOVE = 8;
 
-export type SportId = "cfb" | "cbb";
+export type SportId = "cfb" | "cbb" | "wc";
 
 export function formatCbbDate(iso: string, now = new Date(iso)): string {
   return new Intl.DateTimeFormat("en-US", {
