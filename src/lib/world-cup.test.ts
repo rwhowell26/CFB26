@@ -5,10 +5,13 @@ import {
   INTERCONTINENTAL_PLAYOFF_SPOTS,
   INTERCONTINENTAL_PLAYOFF_TEAMS,
   WORLD_CUP_FIELD_SIZE,
+  WORLD_CUP_HOSTS,
   allocationTotals,
   federationById,
   qualifyingSlots,
 } from "./world-cup";
+import { nationsFor } from "./world-cup-nations";
+import { EMPTY_QUALIFYING_STATE, overviewNationId } from "./world-cup-qualifying";
 
 test("48-team field is 46 direct berths plus 2 play-off spots", () => {
   const totals = allocationTotals();
@@ -61,27 +64,39 @@ test("UEFA has no intercontinental play-off path; five others do", () => {
   assert.equal(totals.playoffHostExtra, 1);
 });
 
-test("qualifying slots fill hosts first and mark the play-off clearly", () => {
+test("hosts sit in their own column, not inside federation slots", () => {
+  assert.deepEqual(
+    WORLD_CUP_HOSTS.map((host) => host.name),
+    ["Morocco", "Portugal", "Spain", "Argentina", "Paraguay", "Uruguay"],
+  );
+
   const uefa = qualifyingSlots(federationById("uefa"));
-  assert.equal(uefa.length, 16);
-  assert.equal(uefa[0]?.kind, "host");
-  assert.equal(uefa[0]?.label, "Spain");
-  assert.equal(uefa[1]?.label, "Portugal");
-  assert.equal(uefa[2]?.kind, "open");
-  assert.ok(uefa.every((slot) => slot.kind !== "playoff"));
+  assert.equal(uefa.length, 14);
+  assert.ok(uefa.every((slot) => slot.kind === "open"));
 
   const caf = qualifyingSlots(federationById("caf"));
-  assert.equal(caf.length, 10);
-  assert.equal(caf[0]?.label, "Morocco");
-  assert.equal(caf[0]?.sublabel, "Host");
+  assert.equal(caf.length, 9);
+  assert.equal(caf.filter((slot) => slot.kind === "open").length, 8);
   const playoff = caf.at(-1);
   assert.equal(playoff?.kind, "playoff");
   assert.equal(playoff?.label, "Play-off");
   assert.equal(playoff?.sublabel, "IC play-off");
 
   const conmebol = qualifyingSlots(federationById("conmebol"));
-  assert.equal(conmebol.filter((slot) => slot.kind === "host").length, 3);
-  assert.equal(conmebol[0]?.sublabel, "Centenary");
+  assert.equal(conmebol.filter((slot) => slot.kind === "host").length, 0);
   assert.equal(conmebol.filter((slot) => slot.kind === "open").length, 3);
   assert.equal(conmebol.at(-1)?.kind, "playoff");
+
+  const afc = qualifyingSlots(federationById("afc"));
+  assert.equal(afc.filter((slot) => slot.kind === "open").length, 8);
+  assert.equal(afc.at(-1)?.kind, "playoff");
+});
+
+test("every federation has a pickable nation list and overview slots start empty", () => {
+  for (const federation of FIFA_FEDERATIONS) {
+    assert.ok(nationsFor(federation.id).length > 0, federation.id);
+    for (const slot of qualifyingSlots(federation)) {
+      assert.equal(overviewNationId(EMPTY_QUALIFYING_STATE, slot.id), null);
+    }
+  }
 });

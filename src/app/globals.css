@@ -4421,6 +4421,19 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
   }
 }
 
+body:has(.wc-mode) {
+  background: #ffffff;
+}
+
+body:has(.wc-mode) .sport-bar {
+  background: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    rgba(255, 255, 255, 0.9) 72%,
+    transparent 100%
+  );
+}
+
 body:has(.wc-mode.is-overview) {
   overflow: hidden;
   height: 100dvh;
@@ -4439,7 +4452,7 @@ body:has(.wc-mode.is-overview) .sport-bar {
 }
 
 .wc-mode {
-  width: min(1680px, calc(100% - 1rem));
+  width: min(1760px, calc(100% - 1rem));
   padding-top: 0.2rem;
   padding-bottom: 0.4rem;
 }
@@ -4493,7 +4506,7 @@ body:has(.wc-mode.is-overview) .sport-bar {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: minmax(6.4rem, 0.72fr) repeat(6, minmax(0, 1fr));
   gap: 0.4rem;
 }
 
@@ -4531,6 +4544,14 @@ body:has(.wc-mode.is-overview) .sport-bar {
 
 .wc-col[data-fed="ofc"] {
   --fed: #0e7490;
+}
+
+.wc-hosts {
+  --fed: #8a6a22;
+}
+
+.wc-hosts .wc-col-head {
+  cursor: default;
 }
 
 .wc-col-head {
@@ -4574,7 +4595,24 @@ body:has(.wc-mode.is-overview) .sport-bar {
   padding: 0.35rem 0.32rem 0.2rem;
 }
 
-.wc-col[data-fed="ofc"] .wc-slots {
+.wc-slots > li {
+  min-height: 0;
+  display: flex;
+}
+
+.wc-slots > li > .wc-slot,
+button.wc-slot {
+  appearance: none;
+  flex: 1;
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.wc-col[data-fed="ofc"] .wc-slots,
+.wc-hosts .wc-slots {
   grid-template-columns: 1fr;
 }
 
@@ -4631,6 +4669,51 @@ body:has(.wc-mode.is-overview) .sport-bar {
 
 .wc-slot.is-host .wc-slot-index {
   color: #8a6a22;
+}
+
+.wc-slot.is-filled {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  background: #d7dbe2;
+}
+
+.wc-slot.is-filled .wc-flag {
+  width: 100%;
+  height: 100%;
+  min-height: 2.35rem;
+  object-fit: cover;
+  display: block;
+}
+
+.wc-hosts .wc-slot.is-filled .wc-flag {
+  min-height: 3.1rem;
+}
+
+.wc-slot-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0.16rem 0.22rem 0.1rem;
+  font-size: 0.58rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.62));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wc-slot.is-filled .wc-slot-tag {
+  position: absolute;
+  top: 0.12rem;
+  right: 0.16rem;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
 }
 
 .wc-slot.is-playoff {
@@ -4742,6 +4825,236 @@ body:has(.wc-mode.is-overview) .sport-bar {
   font-weight: 600;
 }
 
+.wc-mode.is-qual {
+  width: min(100% - 1rem, 2400px);
+  overflow: auto;
+}
+
+.wc-qual {
+  display: flex;
+  gap: 1.1rem;
+  align-items: start;
+  overflow-x: auto;
+  padding: 0.2rem 0 1.4rem;
+}
+
+.wc-round {
+  flex: none;
+  min-width: 18rem;
+}
+
+.wc-round.is-groups {
+  min-width: 0;
+}
+
+.wc-round-head h2 {
+  margin: 0;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.35rem;
+  letter-spacing: 0.02em;
+}
+
+.wc-round-head p {
+  margin: 0.15rem 0 0.55rem;
+  max-width: 22rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.wc-groups {
+  display: flex;
+  gap: 0.7rem;
+  align-items: start;
+}
+
+.wc-group,
+.wc-tie,
+.wc-playoff-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+}
+
+.wc-group {
+  width: 16.5rem;
+  padding: 0.45rem 0.5rem 0.55rem;
+}
+
+.wc-group h3 {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.05rem;
+}
+
+.wc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.7rem;
+}
+
+.wc-table th,
+.wc-table td {
+  padding: 0.12rem 0.15rem;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.wc-table th:not(:nth-child(2)),
+.wc-table td:not(:nth-child(2)) {
+  text-align: right;
+}
+
+.wc-table tr.is-advance td:first-child {
+  font-weight: 700;
+  color: var(--win);
+}
+
+.wc-nation-spot {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+  width: 100%;
+  padding: 0.16rem 0.28rem;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.wc-nation-spot:hover {
+  border-color: var(--fed, var(--turf));
+}
+
+.wc-nation-empty {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.wc-picker {
+  width: min(420px, 100%);
+  max-height: min(80dvh, 40rem);
+  overflow: auto;
+}
+
+.wc-flag {
+  display: block;
+}
+
+.wc-flag-sm {
+  width: 1.15rem;
+  height: 0.8rem;
+  object-fit: cover;
+  border-radius: 2px;
+  flex: none;
+  box-shadow: 0 0 0 1px rgba(20, 32, 26, 0.12);
+}
+
+.wc-ties,
+.wc-fixtures {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.wc-tie,
+.wc-playoff-card {
+  display: grid;
+  gap: 0.28rem;
+  padding: 0.45rem 0.55rem;
+  min-width: 17.5rem;
+}
+
+.wc-tie-side {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.wc-seed {
+  width: 1.4rem;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  color: var(--muted);
+}
+
+.wc-tie-scores,
+.wc-fixtures li {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-wrap: wrap;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.wc-score-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.wc-score {
+  width: 2.1rem;
+  padding: 0.12rem 0.2rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: #fff;
+}
+
+.wc-score-dash {
+  color: var(--muted);
+}
+
+.wc-agg {
+  margin-left: auto;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.wc-fixtures {
+  margin-top: 0.45rem;
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.wc-fixtures li {
+  display: grid;
+  grid-template-columns: 1.2rem minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 0.2rem;
+  flex-wrap: nowrap;
+}
+
+.wc-md {
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  color: var(--muted);
+}
+
+.wc-fx-team {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wc-fx-team.is-away {
+  text-align: right;
+}
+
 @media (max-width: 1100px) {
   body:has(.wc-mode.is-overview) {
     overflow: auto;
@@ -4768,7 +5081,7 @@ body:has(.wc-mode.is-overview) .sport-bar {
   }
 
   .wc-federations {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .wc-slots {

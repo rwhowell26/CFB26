@@ -29,6 +29,7 @@ export type SlotKind = "host" | "open" | "playoff";
 export type WorldCupHost = {
   name: string;
   kind: HostKind;
+  nationId: string;
 };
 
 export type FederationAllocation = {
@@ -64,8 +65,8 @@ export const FIFA_FEDERATIONS: FederationAllocation[] = [
     directSlots: 16,
     playoffTeams: 0,
     hosts: [
-      { name: "Spain", kind: "tournament" },
-      { name: "Portugal", kind: "tournament" },
+      { name: "Spain", kind: "tournament", nationId: "es" },
+      { name: "Portugal", kind: "tournament", nationId: "pt" },
     ],
   },
   {
@@ -75,7 +76,7 @@ export const FIFA_FEDERATIONS: FederationAllocation[] = [
     region: "Africa",
     directSlots: 9,
     playoffTeams: 1,
-    hosts: [{ name: "Morocco", kind: "tournament" }],
+    hosts: [{ name: "Morocco", kind: "tournament", nationId: "ma" }],
   },
   {
     id: "afc",
@@ -94,9 +95,9 @@ export const FIFA_FEDERATIONS: FederationAllocation[] = [
     directSlots: 6,
     playoffTeams: 1,
     hosts: [
-      { name: "Uruguay", kind: "centenary" },
-      { name: "Argentina", kind: "centenary" },
-      { name: "Paraguay", kind: "centenary" },
+      { name: "Uruguay", kind: "centenary", nationId: "uy" },
+      { name: "Argentina", kind: "centenary", nationId: "ar" },
+      { name: "Paraguay", kind: "centenary", nationId: "py" },
     ],
   },
   {
@@ -119,37 +120,44 @@ export const FIFA_FEDERATIONS: FederationAllocation[] = [
   },
 ];
 
+/**
+ * Hosts as their own front-page column, in the Numbers-file order
+ * (tournament hosts, then centenary hosts).
+ */
+export const WORLD_CUP_HOSTS: WorldCupHost[] = [
+  { name: "Morocco", kind: "tournament", nationId: "ma" },
+  { name: "Portugal", kind: "tournament", nationId: "pt" },
+  { name: "Spain", kind: "tournament", nationId: "es" },
+  { name: "Argentina", kind: "centenary", nationId: "ar" },
+  { name: "Paraguay", kind: "centenary", nationId: "py" },
+  { name: "Uruguay", kind: "centenary", nationId: "uy" },
+];
+
 export function federationById(id: FederationId): FederationAllocation {
   const found = FIFA_FEDERATIONS.find((federation) => federation.id === id);
   if (!found) throw new Error(`Unknown federation: ${id}`);
   return found;
 }
 
+export function openDirectSlots(federation: FederationAllocation): number {
+  return federation.directSlots - federation.hosts.length;
+}
+
 export function qualifyingSlots(federation: FederationAllocation): QualifyingSlot[] {
   const slots: QualifyingSlot[] = [];
-  for (let i = 0; i < federation.directSlots; i += 1) {
-    const host = federation.hosts[i];
-    if (host) {
-      slots.push({
-        id: `${federation.id}-host-${host.name.toLowerCase()}`,
-        index: i + 1,
-        kind: "host",
-        label: host.name,
-        sublabel: host.kind === "centenary" ? "Centenary" : "Host",
-      });
-    } else {
-      slots.push({
-        id: `${federation.id}-direct-${i + 1}`,
-        index: i + 1,
-        kind: "open",
-        label: `Spot ${i + 1}`,
-      });
-    }
+  const openCount = openDirectSlots(federation);
+  for (let i = 0; i < openCount; i += 1) {
+    slots.push({
+      id: `${federation.id}-direct-${i + 1}`,
+      index: i + 1,
+      kind: "open",
+      label: `Spot ${i + 1}`,
+    });
   }
   for (let p = 0; p < federation.playoffTeams; p += 1) {
     slots.push({
       id: `${federation.id}-playoff-${p + 1}`,
-      index: federation.directSlots + p + 1,
+      index: openCount + p + 1,
       kind: "playoff",
       label: "Play-off",
       sublabel: "IC play-off",
