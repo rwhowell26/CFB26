@@ -5,10 +5,12 @@ import { WorldCupFlag } from "@/components/WorldCupFlag";
 import { WorldCupTeamPicker, type TeamPickerTarget } from "@/components/WorldCupTeamPicker";
 import { nationById } from "@/lib/world-cup-nations";
 import {
+  cafPlayoffBracket,
   groupStandings,
   groupTeamIds,
   knockoutResult,
   knockoutSides,
+  playoffPrefix,
   playoffResult,
   qualifyingFor,
   scoreOf,
@@ -17,6 +19,7 @@ import {
   type QualGroup,
   type QualifyingState,
   type Score,
+  type TieState,
 } from "@/lib/world-cup-qualifying";
 import { useWorldCupQualifying } from "@/lib/world-cup-storage";
 
@@ -204,23 +207,32 @@ function GroupCard({
           </tr>
         </thead>
         <tbody>
-          {table.map((row, index) => (
-            <tr key={row.slot} className={index < group.advance ? "is-advance" : ""}>
-              <td>{index + 1}</td>
-              <td>
-                <NationSpot
-                  nationId={teams[row.slot - 1] ?? null}
-                  label={`Add ${federation.toUpperCase()} team, Group ${group.letter} slot ${row.slot}`}
-                  onClick={() => onPickSlot(group, row.slot)}
-                />
-              </td>
-              <td>{row.won}</td>
-              <td>{row.drawn}</td>
-              <td>{row.lost}</td>
-              <td>{row.gd}</td>
-              <td>{row.points}</td>
-            </tr>
-          ))}
+          {table.map((row, index) => {
+            const playoffFrom = group.playoffPlaces ?? 0;
+            const rowClass =
+              index < group.advance
+                ? "is-advance"
+                : index < group.advance + playoffFrom
+                  ? "is-playoff-path"
+                  : "";
+            return (
+              <tr key={row.slot} className={rowClass}>
+                <td>{index + 1}</td>
+                <td>
+                  <NationSpot
+                    nationId={teams[row.slot - 1] ?? null}
+                    label={`Add ${federation.toUpperCase()} team, Group ${group.letter} slot ${row.slot}`}
+                    onClick={() => onPickSlot(group, row.slot)}
+                  />
+                </td>
+                <td>{row.won}</td>
+                <td>{row.drawn}</td>
+                <td>{row.lost}</td>
+                <td>{row.gd}</td>
+                <td>{row.points}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <ol className="wc-fixtures">
@@ -247,28 +259,38 @@ function GroupCard({
   );
 }
 
-function PlayoffCard({
-  federation,
+function playoffPlaceholders(federation: QualFederationId): { home: string; away: string } {
+  if (federation === "afc") return { home: "R4 A runner-up", away: "R4 B runner-up" };
+  if (federation === "caf") return { home: "SF1 winner", away: "SF2 winner" };
+  return { home: "Best 3rd", away: "Next best 3rd" };
+}
+
+function TwoLegPlayoff({
+  prefix,
+  result,
+  homeFallback,
+  awayFallback,
   state,
   setScore,
 }: {
-  federation: QualFederationId;
+  prefix: string;
+  result: TieState;
+  homeFallback: string;
+  awayFallback: string;
   state: QualifyingState;
   setScore: (id: string, score: Score) => void;
 }) {
-  const result = playoffResult(federation, state);
-  const prefix = federation === "afc" ? "afc-r5" : "concacaf-po";
   const home = nationById(result.homeId);
   const away = nationById(result.awayId);
   return (
-    <div className="wc-playoff-card">
+    <div className={`wc-playoff-card${result.winnerId ? " is-decided" : ""}`}>
       <div className="wc-tie-side">
         {home ? <WorldCupFlag nation={home} className="wc-flag-sm" /> : null}
-        <span>{home?.name ?? (federation === "afc" ? "R4 A runner-up" : "Best 3rd")}</span>
+        <span>{home?.name ?? homeFallback}</span>
       </div>
       <div className="wc-tie-side">
         {away ? <WorldCupFlag nation={away} className="wc-flag-sm" /> : null}
-        <span>{away?.name ?? (federation === "afc" ? "R4 B runner-up" : "Next best 3rd")}</span>
+        <span>{away?.name ?? awayFallback}</span>
       </div>
       <div className="wc-tie-scores">
         <span>G1</span>
@@ -292,6 +314,94 @@ function PlayoffCard({
         </span>
       </div>
     </div>
+  );
+}
+
+function PlayoffCard({
+  federation,
+  state,
+  setScore,
+}: {
+  federation: QualFederationId;
+  state: QualifyingState;
+  setScore: (id: string, score: Score) => void;
+}) {
+  if (federation === "caf") {
+    const bracket = cafPlayoffBracket(state);
+    return (
+      <div className="wc-playoff-stack">
+        <table className="wc-table wc-ru-table">
+          <thead>
+            <tr>
+              <th></th>
+              <th>Runners-up</th>
+              <th>Pts</th>
+              <th>GD</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bracket.runnersUp.length ? (
+              bracket.runnersUp.map((row, index) => {
+                const nation = nationById(row.nationId);
+                return (
+                  <tr key={row.nationId} className={index < 4 ? "is-playoff-path" : ""}>
+                    <td>{index + 1}</td>
+                    <td>{nation?.name ?? "TBD"}</td>
+                    <td>{row.points}</td>
+                    <td>{row.gd}</td>
+                  </tr>
+                );
+              })
+            ) : (
+              <tr>
+                <td colSpan={4} className="wc-ru-empty">
+                  Pick group teams — the four best 2nd-place sides land here.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <h3>Semi-final 1</h3>
+        <TwoLegPlayoff
+          prefix="caf-po-sf1"
+          result={bracket.sf1}
+          homeFallback="Best runner-up"
+          awayFallback="4th-best runner-up"
+          state={state}
+          setScore={setScore}
+        />
+        <h3>Semi-final 2</h3>
+        <TwoLegPlayoff
+          prefix="caf-po-sf2"
+          result={bracket.sf2}
+          homeFallback="2nd-best runner-up"
+          awayFallback="3rd-best runner-up"
+          state={state}
+          setScore={setScore}
+        />
+        <h3>Final</h3>
+        <TwoLegPlayoff
+          prefix="caf-po-final"
+          result={bracket.final}
+          homeFallback="SF1 winner"
+          awayFallback="SF2 winner"
+          state={state}
+          setScore={setScore}
+        />
+      </div>
+    );
+  }
+
+  const placeholders = playoffPlaceholders(federation);
+  return (
+    <TwoLegPlayoff
+      prefix={playoffPrefix(federation)}
+      result={playoffResult(federation, state)}
+      homeFallback={placeholders.home}
+      awayFallback={placeholders.away}
+      state={state}
+      setScore={setScore}
+    />
   );
 }
 

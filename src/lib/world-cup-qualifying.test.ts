@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   AFC_QUALIFYING,
+  CAF_QUALIFYING,
   CONCACAF_QUALIFYING,
   EMPTY_QUALIFYING_STATE,
+  cafPlayoffBracket,
   groupStandings,
   knockoutResult,
   overviewFill,
+  playoffResult,
   playoffSides,
   type QualifyingState,
 } from "./world-cup-qualifying";
@@ -148,4 +151,69 @@ test("CONCACAF overview fill is R3 top two; play-off is the two best thirds", ()
   const fill = overviewFill("concacaf", state);
   assert.deepEqual(fill.direct, ["mx", "us", "pa", "jm", "ht", "cw"]);
   assert.deepEqual(playoffSides("concacaf", state), { homeId: "ca", awayId: "hn" });
+});
+
+test("CAF page is 9 groups of 6 (winners qualify) then a 4-team runners-up play-off", () => {
+  const groups = groupsNamed(CAF_QUALIFYING, "caf-r1", 6);
+  assert.equal(groups.length, 9);
+  assert.ok(groups.every((group) => group.advance === 1 && group.playoffPlaces === 1));
+  assert.deepEqual(
+    groups.map((group) => group.letter),
+    ["A", "B", "C", "D", "E", "F", "G", "H", "I"],
+  );
+  const playoff = CAF_QUALIFYING.rounds.at(-1);
+  assert.equal(playoff?.kind, "playoff");
+  assert.equal(playoff?.id, "caf-po");
+});
+
+test("CAF group winners take the World Cup spots; best four runners-up play off", () => {
+  const groups = groupsNamed(CAF_QUALIFYING, "caf-r1", 6);
+  const groupTeams: QualifyingState["groupTeams"] = {
+    [groups[0]!.id]: ["eg", "sn", "ml", "bf", "gn", "sl"],
+    [groups[1]!.id]: ["ng", "ci", "gh", "bj", "tg", "lr"],
+    [groups[2]!.id]: ["za", "cm", "ao", "zm", "mw", "zw"],
+    [groups[3]!.id]: ["dz", "tn", "ly", "mr", "td", "ne"],
+    [groups[4]!.id]: ["cd", "ug", "ke", "tz", "rw", "bi"],
+    [groups[5]!.id]: ["et", "sd", "so", "dj", "er", "ss"],
+    [groups[6]!.id]: ["ga", "gq", "cg", "st", "cv", "gm"],
+    [groups[7]!.id]: ["mz", "mg", "mu", "sc", "km", "ls"],
+    [groups[8]!.id]: ["bw", "na", "sz", "gw", "cf", null],
+  };
+  const i = groups[8]!;
+  const state: QualifyingState = {
+    ...EMPTY_QUALIFYING_STATE,
+    groupTeams,
+    scores: {
+      [`${i.id}-m4`]: { home: 3, away: 0 },
+      [`${i.id}-m5`]: { home: 1, away: 0 },
+    },
+  };
+
+  const fill = overviewFill("caf", state);
+  assert.deepEqual(fill.direct, ["eg", "ng", "za", "dz", "cd", "et", "ga", "mz", "bw"]);
+
+  const bracket = cafPlayoffBracket(state);
+  assert.deepEqual(
+    bracket.runnersUp.slice(0, 4).map((row) => row.nationId),
+    ["na", "sn", "ci", "cm"],
+  );
+  assert.equal(bracket.sf1.homeId, "na");
+  assert.equal(bracket.sf1.awayId, "cm");
+  assert.equal(bracket.sf2.homeId, "sn");
+  assert.equal(bracket.sf2.awayId, "ci");
+
+  const decided: QualifyingState = {
+    ...state,
+    scores: {
+      ...state.scores,
+      "caf-po-sf1-g1": { home: 1, away: 0 },
+      "caf-po-sf1-g2": { home: 0, away: 1 },
+      "caf-po-sf2-g1": { home: 2, away: 0 },
+      "caf-po-sf2-g2": { home: 0, away: 0 },
+      "caf-po-final-g1": { home: 1, away: 0 },
+      "caf-po-final-g2": { home: 0, away: 0 },
+    },
+  };
+  assert.equal(playoffResult("caf", decided).winnerId, "na");
+  assert.equal(overviewFill("caf", decided).playoff, "na");
 });
