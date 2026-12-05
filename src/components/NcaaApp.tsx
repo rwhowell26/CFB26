@@ -7,6 +7,7 @@ import {
   totalTitles,
   type NcaaPageId,
 } from "@/lib/ncaa-championships";
+import { useNcaaNational } from "@/lib/ncaa-national-storage";
 
 function SheetStub({
   kicker,
@@ -29,6 +30,8 @@ function SheetStub({
 
 export function NcaaApp() {
   const [page, setPage] = useState<NcaaPageId>("national");
+  const { overrides } = useNcaaNational();
+  const crowns = totalTitles(overrides);
 
   return (
     <div className={`app-shell ncaa-mode${page === "national" ? " is-national" : ""}`}>
@@ -37,7 +40,7 @@ export function NcaaApp() {
           <p className="brand">NCAA</p>
           <h1>Division I championships</h1>
           <p className="tagline">
-            Team titles from Reed&apos;s National board · {totalTitles().toLocaleString()}
+            Team titles from Reed&apos;s National board · {crowns.toLocaleString()}
             {" "}
             crowns · 1869 to now
           </p>
