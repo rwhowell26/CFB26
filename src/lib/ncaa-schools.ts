@@ -83,7 +83,7 @@ export const NCAA_SCHOOLS: NcaaSchool[] = [
   school("2305", "Kansas", "Kansas", "KU", "0051ba", "e8000d"),
   school("96", "Kentucky", "Kentucky", "UK", "0033a0", "ffffff"),
   school("2325", "La Salle", "La Salle", "LAS", "003356", "ffce00"),
-  school("322", "Lafayette", "Lafayette", "LAF", "790000", "a59474"),
+  school("322", "Lafayette", "Lafayette", "LAF", "790000", "a59474", ["Lafeyette"]),
   school("285", "Lake Superior State", "Lake Superior State", "LSS", "1e293b", null),
   school("lewis", "Lewis", "Lewis", "LEW", "8c1d40", "c4a574"),
   school("299", "Long Beach State", "Long Beach", "LBSU", "000000", "f1f2f3"),
@@ -99,7 +99,7 @@ export const NCAA_SCHOOLS: NcaaSchool[] = [
   school("120", "Maryland", "Maryland", "MD", "ce1126", "ffffff"),
   school("113", "Massachusetts", "UMass", "MASS", "881c1c", "ffffff"),
   school("mckendree", "McKendree", "McKendree", "MCK", "4e2a84", "c5a354"),
-  school("2390", "Miami", "Miami", "MIA", "f47423", "035131"),
+  school("2390", "Miami", "Miami", "MIA", "f47423", "035131", ["Miami (FL)"]),
   school("130", "Michigan", "Michigan", "MICH", "00274c", "ffcb05"),
   school("127", "Michigan State", "MSU", "MSU", "173f35", "ffffff"),
   school("2392", "Michigan Tech", "Michigan Tech", "MTU", "000000", null),
@@ -145,7 +145,7 @@ export const NCAA_SCHOOLS: NcaaSchool[] = [
   school("139", "Saint Louis", "Saint Louis", "SLU", "00539C", "ebebeb", ["St Louis", "St. Louis"]),
   school("2534", "Sam Houston", "Sam Houston", "SHSU", "f56423", "ffffff"),
   school("21", "San Diego State", "SDSU", "SDSU", "a6192e", "000000"),
-  school("2539", "San Francisco", "San Francisco", "SF", "005a36", "ffffff"),
+  school("2539", "San Francisco", "San Francisco", "SF", "005a36", "ffffff", ["San Fransisco"]),
   school("23", "San Jose State", "SJSU", "SJSU", "0038a8", "ffb81a"),
   school("2541", "Santa Clara", "Santa Clara", "SCU", "690b0b", "101010"),
   school("2565", "SIU Edwardsville", "SIUE", "SIUE", "eb1c23", "080808"),
@@ -154,7 +154,7 @@ export const NCAA_SCHOOLS: NcaaSchool[] = [
   school("79", "Southern Illinois", "SIU", "SIU", "85283D", "c2c3c0"),
   school("2599", "St. John's", "St. John's", "SJU", "d10000", "101010", ["St John's", "St. Johns", "St. John’s"]),
   school("24", "Stanford", "Stanford", "STAN", "8c1515", "ffffff"),
-  school("2617", "Stephen F. Austin", "SFA", "SFA", "393996", "bec0c2"),
+  school("2617", "Stephen F. Austin", "SFA", "SFA", "393996", "bec0c2", ["Stephen F Austin"]),
   school("183", "Syracuse", "Syracuse", "SYR", "000e54", "ff431b"),
   school("2628", "TCU", "TCU", "TCU", "4d1979", "ffffff"),
   school("218", "Temple", "Temple", "TEM", "a41e35", "ffffff"),
@@ -170,7 +170,7 @@ export const NCAA_SCHOOLS: NcaaSchool[] = [
   school("2540", "UC Santa Barbara", "UCSB", "UCSB", "1e1840", "febc11"),
   school("26", "UCLA", "UCLA", "UCLA", "2774ae", "f2a900"),
   school("2379", "UMES", "UMES", "UMES", "5c2301", "b5b7ba"),
-  school("237", "Union (N.Y.)", "Union", "UNNY", "762334", "000000"),
+  school("237", "Union (N.Y.)", "Union", "UNNY", "762334", "000000", ["Union (NY)"]),
   school("2439", "UNLV", "UNLV", "UNLV", "cf0a2c", "cac8c8"),
   school("30", "USC", "USC", "USC", "9d2235", "ffc72c"),
   school("254", "Utah", "Utah", "UTAH", "be0000", "ffffff"),
@@ -224,5 +224,18 @@ export function schoolById(id: string | null | undefined): NcaaSchool | null {
 export function schoolByName(name: string | null | undefined): NcaaSchool | null {
   if (!name) return null;
   return SCHOOLS_BY_NAME.get(normalizeSchoolName(name)) ?? null;
+}
+
+export function searchSchools(query: string): NcaaSchool[] {
+  const needle = normalizeSchoolName(query);
+  const list = needle
+    ? NCAA_SCHOOLS.filter((item) => {
+        if (normalizeSchoolName(item.name).includes(needle)) return true;
+        if (normalizeSchoolName(item.shortName).includes(needle)) return true;
+        if (normalizeSchoolName(item.abbreviation).includes(needle)) return true;
+        return item.aliases.some((alias) => normalizeSchoolName(alias).includes(needle));
+      })
+    : NCAA_SCHOOLS;
+  return [...list].sort((left, right) => left.name.localeCompare(right.name));
 }
 

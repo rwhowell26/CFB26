@@ -3,10 +3,12 @@ import { test } from "node:test";
 import {
   NCAA_DECADES,
   NCAA_SPORTS,
+  applyTitleOverride,
   currentAcademicYear,
   decadeById,
   formatYearLabel,
   latestChampions,
+  schoolCountWithTitles,
   schoolTitleCount,
   splitChampionNames,
   sportHasDataInDecade,
@@ -67,6 +69,7 @@ test("Stanford leads the all-time count from the National grid", () => {
   const leaders = titleLeaders(null, 5);
   assert.equal(leaders[0]?.name, "Stanford");
   assert.equal(leaders[0]?.titles, 141);
+  assert.equal(leaders[0]?.rank, 1);
   assert.equal(leaders[1]?.name, "UCLA");
   assert.equal(leaders[1]?.titles, 129);
   assert.equal(leaders[2]?.name, "USC");
@@ -75,12 +78,52 @@ test("Stanford leads the all-time count from the National grid", () => {
   assert.ok(totalTitles() > 1400);
 });
 
+test("all-time list is the full National grid, matching the spreadsheet top schools", () => {
+  const all = titleLeaders(null, null);
+  assert.ok(all.length >= 160);
+  assert.equal(schoolCountWithTitles(), all.length);
+  const byName = new Map(all.map((row) => [row.name, row]));
+  assert.equal(byName.get("Stanford")?.titles, 141);
+  assert.equal(byName.get("UCLA")?.titles, 129);
+  assert.equal(byName.get("USC")?.titles, 124);
+  assert.equal(byName.get("Texas")?.titles, 67);
+  assert.equal(byName.get("Penn State")?.titles, 59);
+  assert.equal(byName.get("Oklahoma State")?.titles, 58);
+  assert.equal(byName.get("Arkansas")?.titles, 57);
+  assert.equal(byName.get("LSU")?.titles, 53);
+  assert.equal(byName.get("North Carolina")?.titles, 53);
+  assert.equal(byName.get("West Virginia")?.titles, 21);
+  const virginia = byName.get("Virginia");
+  assert.ok(virginia && virginia.titles >= 35 && virginia.titles < 50);
+  assert.ok(byName.get("Penn"));
+  assert.ok(byName.get("Missouri"));
+  assert.ok(byName.get("Indiana State"));
+  assert.ok(byName.get("San Diego State"));
+});
+
+test("adding or clearing a champion updates school counts", () => {
+  const indiana = schoolTitleCount("84");
+  const added = applyTitleOverride({}, "Football", "2026-27", "Indiana");
+  assert.equal(titleCell("Football", "2026-27", added).kind, "champions");
+  assert.equal(schoolTitleCount("84", added), indiana + 1);
+  assert.equal(totalTitles(added), totalTitles() + 1);
+  const all = titleLeaders(null, null, added);
+  assert.equal(all.find((row) => row.school.id === "84")?.titles, indiana + 1);
+
+  const cleared = applyTitleOverride({}, "Football", "2025-26", "");
+  assert.equal(titleCell("Football", "2025-26", cleared).kind, "empty");
+  assert.equal(schoolTitleCount("84", cleared), indiana - 1);
+});
+
 test("school aliases map spreadsheet quirks", () => {
   assert.equal(schoolByName("Virgina")?.id, schoolByName("Virginia")?.id);
   assert.equal(schoolByName("Ga Tech")?.id, "59");
   assert.equal(schoolByName("Boston")?.name, "Boston University");
   assert.equal(schoolByName("Pennsylvania")?.id, schoolByName("Penn")?.id);
   assert.equal(schoolByName("UConn")?.id, "41");
+  assert.equal(schoolByName("Lafeyette")?.id, schoolByName("Lafayette")?.id);
+  assert.equal(schoolByName("Miami (FL)")?.id, schoolByName("Miami")?.id);
+  assert.equal(schoolByName("San Fransisco")?.id, schoolByName("San Francisco")?.id);
 });
 
 test("old decades hide sports that did not exist yet", () => {
