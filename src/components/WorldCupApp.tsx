@@ -62,10 +62,9 @@ function SlotFace({
 function HostSlot({ host }: { host: WorldCupHost }) {
   const nation = nationById(host.nationId);
   return (
-    <li className="wc-slot is-host is-filled" aria-label={`${host.name}, ${host.kind} host`}>
+    <li className="wc-slot is-host is-filled" aria-label={host.name}>
       {nation ? <WorldCupFlag nation={nation} /> : null}
       <span className="wc-slot-name">{host.name}</span>
-      <span className="wc-slot-tag">{host.kind === "centenary" ? "Centenary" : "Host"}</span>
     </li>
   );
 }
