@@ -1,7 +1,7 @@
 import { nationById, type Nation } from "./world-cup-nations";
 import type { FederationId } from "./world-cup";
 
-export type QualFederationId = Extract<FederationId, "afc" | "concacaf">;
+export type QualFederationId = Extract<FederationId, "afc" | "caf" | "concacaf">;
 
 export type GroupSize = 3 | 4 | 6;
 
@@ -18,6 +18,8 @@ export type QualGroup = {
   size: GroupSize;
   /** How many teams from this table go through (highlighted). */
   advance: number;
+  /** Places after `advance` that feed the federation play-off ranking. */
+  playoffPlaces?: number;
   fixtures: GroupFixture[];
 };
 
@@ -131,6 +133,7 @@ function groupsOf(
   letters: string,
   size: GroupSize,
   advance = size === 3 ? 1 : 2,
+  playoffPlaces = 0,
 ): QualGroup[] {
   return letters.split("").map((letter) => {
     const id = `${prefix}-${letter.toLowerCase()}`;
@@ -140,6 +143,7 @@ function groupsOf(
       letter,
       size,
       advance,
+      playoffPlaces: playoffPlaces || undefined,
       fixtures: fixturesFor(id, size),
     };
   });
@@ -225,6 +229,26 @@ export const AFC_QUALIFYING: FederationQualifying = {
   ],
 };
 
+export const CAF_QUALIFYING: FederationQualifying = {
+  id: "caf",
+  rounds: [
+    {
+      id: "caf-r1",
+      name: "Round 1",
+      kind: "groups",
+      blurb: "Nine groups of six. Winners qualify. The four best runners-up go to the play-off.",
+      groups: groupsOf("caf-r1", "Round 1", "ABCDEFGHI", 6, 1, 1),
+    },
+    {
+      id: "caf-po",
+      name: "Play-off",
+      kind: "playoff",
+      blurb: "Best four runners-up, two-legged semis then a final. Winner to the intercontinental play-off.",
+      idPrefix: "caf-po",
+    },
+  ],
+};
+
 export const CONCACAF_QUALIFYING: FederationQualifying = {
   id: "concacaf",
   rounds: [
@@ -260,11 +284,19 @@ export const CONCACAF_QUALIFYING: FederationQualifying = {
 };
 
 export function qualifyingFor(id: QualFederationId): FederationQualifying {
-  return id === "afc" ? AFC_QUALIFYING : CONCACAF_QUALIFYING;
+  if (id === "afc") return AFC_QUALIFYING;
+  if (id === "caf") return CAF_QUALIFYING;
+  return CONCACAF_QUALIFYING;
 }
 
 export function isQualFederationId(value: string): value is QualFederationId {
-  return value === "afc" || value === "concacaf";
+  return value === "afc" || value === "caf" || value === "concacaf";
+}
+
+export function playoffPrefix(federation: QualFederationId): string {
+  if (federation === "afc") return "afc-r5";
+  if (federation === "caf") return "caf-po-final";
+  return "concacaf-po";
 }
 
 export type StandingRow = {
@@ -404,12 +436,38 @@ function rankedNation(row: StandingRow | undefined): string | null {
   return row?.nationId ?? null;
 }
 
-function bestThirds(groups: QualGroup[], state: QualifyingState, count: number): string[] {
-  const thirds = groups
-    .map((group) => groupStandings(group, state)[2])
+function placeRows(groups: QualGroup[], state: QualifyingState, placeIndex: number): StandingRow[] {
+  const rows = groups
+    .map((group) => groupStandings(group, state)[placeIndex])
     .filter((row): row is StandingRow => Boolean(row?.nationId));
-  thirds.sort(compareStandings);
-  return thirds.slice(0, count).map((row) => row.nationId as string);
+  rows.sort(compareStandings);
+  return rows;
+}
+
+function bestThirds(groups: QualGroup[], state: QualifyingState, count: number): string[] {
+  return placeRows(groups, state, 2)
+    .slice(0, count)
+    .map((row) => row.nationId as string);
+}
+
+export function rankedRunnersUp(state: QualifyingState): StandingRow[] {
+  return placeRows(groupsIn(CAF_QUALIFYING, "caf-r1"), state, 1);
+}
+
+export type CafPlayoffBracket = {
+  runnersUp: StandingRow[];
+  sf1: TieState;
+  sf2: TieState;
+  final: TieState;
+};
+
+export function cafPlayoffBracket(state: QualifyingState): CafPlayoffBracket {
+  const runnersUp = rankedRunnersUp(state);
+  const seeds = runnersUp.slice(0, 4).map((row) => row.nationId as string);
+  const sf1 = twoLeggedResult("caf-po-sf1", seeds[0] ?? null, seeds[3] ?? null, state);
+  const sf2 = twoLeggedResult("caf-po-sf2", seeds[1] ?? null, seeds[2] ?? null, state);
+  const final = twoLeggedResult("caf-po-final", sf1.winnerId, sf2.winnerId, state);
+  return { runnersUp, sf1, sf2, final };
 }
 
 export function playoffSides(
@@ -423,14 +481,18 @@ export function playoffSides(
       awayId: rankedNation(groupStandings(groups[1]!, state)[1]),
     };
   }
+  if (federation === "caf") {
+    const { final } = cafPlayoffBracket(state);
+    return { homeId: final.homeId, awayId: final.awayId };
+  }
   const thirds = bestThirds(groupsIn(CONCACAF_QUALIFYING, "concacaf-r3"), state, 2);
   return { homeId: thirds[0] ?? null, awayId: thirds[1] ?? null };
 }
 
 export function playoffResult(federation: QualFederationId, state: QualifyingState): TieState {
-  const prefix = federation === "afc" ? "afc-r5" : "concacaf-po";
+  if (federation === "caf") return cafPlayoffBracket(state).final;
   const sides = playoffSides(federation, state);
-  return twoLeggedResult(prefix, sides.homeId, sides.awayId, state);
+  return twoLeggedResult(playoffPrefix(federation), sides.homeId, sides.awayId, state);
 }
 
 export type OverviewFill = {
@@ -454,6 +516,11 @@ export function overviewFill(
       direct.push(rankedNation(groupStandings(group, state)[0]));
     }
     return { direct, playoff: playoffResult("afc", state).winnerId };
+  }
+  if (federation === "caf") {
+    const groups = groupsIn(CAF_QUALIFYING, "caf-r1");
+    const direct = groups.map((group) => rankedNation(groupStandings(group, state)[0]));
+    return { direct, playoff: playoffResult("caf", state).winnerId };
   }
   const r3 = groupsIn(CONCACAF_QUALIFYING, "concacaf-r3");
   const direct: (string | null)[] = [];

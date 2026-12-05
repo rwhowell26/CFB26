@@ -4830,6 +4830,18 @@ button.wc-slot {
   padding: 0.2rem 0 1.4rem;
 }
 
+.wc-qual[data-fed="caf"] {
+  --fed: #c45c12;
+}
+
+.wc-qual[data-fed="afc"] {
+  --fed: #b42318;
+}
+
+.wc-qual[data-fed="concacaf"] {
+  --fed: #9b2335;
+}
+
 .wc-round {
   flex: none;
   min-width: 18rem;
@@ -4902,6 +4914,38 @@ button.wc-slot {
 .wc-table tr.is-advance td:first-child {
   font-weight: 700;
   color: var(--win);
+}
+
+.wc-table tr.is-playoff-path td:first-child {
+  font-weight: 700;
+  color: var(--fed, #c45c12);
+}
+
+.wc-playoff-stack {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 17.5rem;
+}
+
+.wc-playoff-stack h3 {
+  margin: 0.35rem 0 0;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.05rem;
+}
+
+.wc-ru-table {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  padding: 0.2rem 0.35rem;
+}
+
+.wc-ru-empty {
+  text-align: left !important;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: normal;
 }
 
 .wc-nation-spot {
