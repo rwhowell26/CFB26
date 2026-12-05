@@ -1,6 +1,6 @@
 import { shortConferenceName } from "./conferences";
 import { isNotreDame } from "./playoff-race";
-import type { BowlPicks, Team } from "./types";
+import type { BowlFlags, BowlPicks, BowlSlotFlags, Team } from "./types";
 
 export type BowlAffiliation =
   | "acc"
@@ -52,6 +52,12 @@ export type BowlPickerRow = {
   record: { wins: number; losses: number };
   tieIn: boolean;
   assignedBowlId: string | null;
+  locked: boolean;
+};
+
+export type BowlBoard = {
+  picks: BowlPicks;
+  flags: BowlFlags;
 };
 
 /** Former Pac-12 members still assigned to Pac-12 Legacy bowl slots. */
@@ -791,12 +797,162 @@ export function clearAllBowlPicks(): BowlPicks {
   return emptyBowlPicks();
 }
 
+export function clearAllBowlBoard(): BowlBoard {
+  return emptyBowlBoard();
+}
+
 export function bowlEligible(record: { wins: number; losses: number }): boolean {
   return record.wins >= 6;
 }
 
 export function emptyBowlPicks(): BowlPicks {
   return {};
+}
+
+export function emptyBowlFlags(): BowlFlags {
+  return {};
+}
+
+export function emptyBowlBoard(): BowlBoard {
+  return { picks: emptyBowlPicks(), flags: emptyBowlFlags() };
+}
+
+export function flagsForBowl(flags: BowlFlags, bowlId: string): [BowlSlotFlags, BowlSlotFlags] {
+  const slots = flags[bowlId];
+  return [compactSlotFlags(slots?.[0]), compactSlotFlags(slots?.[1])];
+}
+
+export function slotFlags(flags: BowlFlags, bowlId: string, slot: 0 | 1): BowlSlotFlags {
+  return flagsForBowl(flags, bowlId)[slot];
+}
+
+export function flaggedSlotCount(
+  flags: BowlFlags,
+  key: "locked" | "correct",
+  games: BowlGame[] = BOWL_GAMES,
+): number {
+  let count = 0;
+  for (const game of games) {
+    const slots = flags[game.id];
+    if (!slots) continue;
+    if (slots[0]?.[key]) count += 1;
+    if (slots[1]?.[key]) count += 1;
+  }
+  return count;
+}
+
+export function lockedBowlIdForTeam(
+  picks: BowlPicks,
+  flags: BowlFlags,
+  teamId: string,
+): string | null {
+  for (const [bowlId, slots] of Object.entries(picks)) {
+    for (const index of [0, 1] as const) {
+      if (slots[index] === teamId && flags[bowlId]?.[index]?.locked) return bowlId;
+    }
+  }
+  return null;
+}
+
+export function sanitizeBowlFlags(value: unknown, picks: BowlPicks = {}): BowlFlags {
+  if (!value || typeof value !== "object") return {};
+  const known = new Set(ALL_BOWL_GAMES.map((game) => game.id));
+  const raw: BowlFlags = {};
+  for (const [id, slots] of Object.entries(value as Record<string, unknown>)) {
+    if (!known.has(id) || !Array.isArray(slots)) continue;
+    raw[id] = [parseSlotFlags(slots[0]), parseSlotFlags(slots[1])];
+  }
+  return pruneBowlFlags(picks, raw);
+}
+
+export function toggleBowlLock(
+  picks: BowlPicks,
+  flags: BowlFlags,
+  bowlId: string,
+  slot: 0 | 1,
+): BowlFlags {
+  if (!picksForBowl(picks, bowlId)[slot]) return pruneBowlFlags(picks, flags);
+  const current = flagsForBowl(flags, bowlId);
+  current[slot] = { ...current[slot], locked: !current[slot].locked };
+  return pruneBowlFlags(picks, { ...flags, [bowlId]: current });
+}
+
+export function toggleBowlCorrect(
+  picks: BowlPicks,
+  flags: BowlFlags,
+  bowlId: string,
+  slot: 0 | 1,
+): BowlFlags {
+  if (!picksForBowl(picks, bowlId)[slot]) return pruneBowlFlags(picks, flags);
+  const current = flagsForBowl(flags, bowlId);
+  current[slot] = { ...current[slot], correct: !current[slot].correct };
+  return pruneBowlFlags(picks, { ...flags, [bowlId]: current });
+}
+
+export function placeBowlPick(
+  picks: BowlPicks,
+  flags: BowlFlags,
+  bowlId: string,
+  slotIndex: 0 | 1,
+  teamId: string,
+): BowlBoard {
+  if (flags[bowlId]?.[slotIndex]?.locked) {
+    return { picks, flags: pruneBowlFlags(picks, flags) };
+  }
+  if (picksForBowl(picks, bowlId)[slotIndex] === teamId) {
+    return { picks, flags: pruneBowlFlags(picks, flags) };
+  }
+  if (lockedBowlIdForTeam(picks, flags, teamId)) {
+    return { picks, flags: pruneBowlFlags(picks, flags) };
+  }
+  const nextPicks = assignBowlPick(picks, bowlId, slotIndex, teamId);
+  const dest = flagsForBowl(flags, bowlId);
+  dest[slotIndex] = {};
+  return { picks: nextPicks, flags: pruneBowlFlags(nextPicks, { ...flags, [bowlId]: dest }) };
+}
+
+export function removeBowlPick(
+  picks: BowlPicks,
+  flags: BowlFlags,
+  bowlId: string,
+  slotIndex: 0 | 1,
+): BowlBoard {
+  if (flags[bowlId]?.[slotIndex]?.locked) {
+    return { picks, flags: pruneBowlFlags(picks, flags) };
+  }
+  const nextPicks = clearBowlPick(picks, bowlId, slotIndex);
+  return { picks: nextPicks, flags: pruneBowlFlags(nextPicks, flags) };
+}
+
+function compactSlotFlags(value?: BowlSlotFlags | null): BowlSlotFlags {
+  return {
+    ...(value?.locked ? { locked: true } : {}),
+    ...(value?.correct ? { correct: true } : {}),
+  };
+}
+
+function parseSlotFlags(value: unknown): BowlSlotFlags {
+  if (!value || typeof value !== "object") return {};
+  const row = value as { locked?: unknown; correct?: unknown };
+  return compactSlotFlags({
+    locked: row.locked === true,
+    correct: row.correct === true,
+  });
+}
+
+function pruneBowlFlags(picks: BowlPicks, flags: BowlFlags): BowlFlags {
+  const next: BowlFlags = {};
+  for (const game of ALL_BOWL_GAMES) {
+    const teams = picksForBowl(picks, game.id);
+    const current = flags[game.id];
+    if (!current) continue;
+    const left = teams[0] ? compactSlotFlags(current[0]) : {};
+    const right = teams[1] ? compactSlotFlags(current[1]) : {};
+    if (left.locked || left.correct || right.locked || right.correct) {
+      next[game.id] = [left, right];
+    }
+  }
+  return next;
 }
 
 export function sanitizeBowlPicks(value: unknown): BowlPicks {
@@ -898,6 +1054,7 @@ export function bowlPickerTeams(
   slotIndex: 0 | 1,
   showAll: boolean,
   query = "",
+  flags: BowlFlags = {},
 ): BowlPickerRow[] {
   const slotDef = game.slots[slotIndex];
   const otherId = picksForBowl(picks, game.id)[slotIndex === 0 ? 1 : 0];
@@ -910,11 +1067,13 @@ export function bowlPickerTeams(
     const tieIn = teamMatchesSlot(team, slotDef);
     if (!showAll && !tieIn) continue;
     if (needle && !teamSearchBlob(team).includes(needle)) continue;
+    const assigned = assignedBowlId(picks, team.id);
     rows.push({
       team,
       record,
       tieIn,
-      assignedBowlId: assignedBowlId(picks, team.id),
+      assignedBowlId: assigned,
+      locked: assigned ? Boolean(lockedBowlIdForTeam(picks, flags, team.id)) : false,
     });
   }
   rows.sort((a, b) => {

@@ -13,7 +13,7 @@ import {
 } from "./season";
 import type { PairwiseSession, PlayoffRaceState, PlayoffStatus, RankingStore, WeekSnapshot } from "./types";
 import { emptyPlayoffRace } from "./playoff-race";
-import { sanitizeBowlPicks } from "./bowls";
+import { sanitizeBowlFlags, sanitizeBowlPicks } from "./bowls";
 
 /** Bump when storage shape/migration rules change. */
 export const STORE_SCHEMA_VERSION = 10;
@@ -26,6 +26,7 @@ function emptyStore(activeWeek = PRESEASON_WEEK): RankingStore {
     drafts: {},
     snapshots: {},
     bowlPicks: {},
+    bowlFlags: {},
   };
 }
 
@@ -164,11 +165,13 @@ function normalizeStore(parsed: RankingStore): RankingStore {
     store = migrateWeekSixBallotToWeekFive(store);
   }
 
+  const bowlPicks = sanitizeBowlPicks(store.bowlPicks);
   return {
     ...store,
     pairwise: sanitizePairwise(store.pairwise),
     playoffRace: sanitizePlayoffRace(store.playoffRace),
-    bowlPicks: sanitizeBowlPicks(store.bowlPicks),
+    bowlPicks,
+    bowlFlags: sanitizeBowlFlags(store.bowlFlags, bowlPicks),
     schemaVersion: STORE_SCHEMA_VERSION,
   };
 }
