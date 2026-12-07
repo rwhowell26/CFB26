@@ -11,6 +11,7 @@ export type CbbPlayedGame = {
   awayTeamId: string;
   winnerId: string | null;
   status: "scheduled" | "in_progress" | "final";
+  date?: string | null;
 };
 
 export type CbbFieldResult = {

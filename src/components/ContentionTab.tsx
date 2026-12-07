@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { TeamLogo } from "@/components/TeamLogo";
+import { assignField, bestTeamByConference } from "@/lib/cbb-bracket";
 import {
   applyContentionMove,
   applyContentionMoves,
@@ -9,6 +10,7 @@ import {
   contentionCandidates,
   contentionMoves,
   contentionRosterIds,
+  fieldReasonLabel,
   groupContentionByConference,
   withCandidateReasons,
   type ContentionCandidate,
@@ -16,14 +18,16 @@ import {
   type ContentionReason,
 } from "@/lib/cbb-contention";
 import { shortCbbConference } from "@/lib/cbb-conferences";
+import { formatLastResult, lastPlayedGame } from "@/lib/cbb-games";
 import { formatRank, formatRecord, overallAverage } from "@/lib/cbb-metrics";
 import { CONTENTION_WITHIN } from "@/lib/cbb-season";
-import type { CbbSnapshot, CbbTeam, CbbTeamMetrics } from "@/lib/cbb-types";
+import type { CbbPlayedGame, CbbSnapshot, CbbTeam, CbbTeamMetrics } from "@/lib/cbb-types";
 
 type Props = {
   teams: CbbTeam[];
   metrics: Map<string, CbbTeamMetrics>;
   snapshot: CbbSnapshot | null;
+  conferences: string[];
   approvedIds: string[] | null;
   eliminatedIds?: string[];
   onApprovedIds: (ids: string[]) => void;
@@ -36,7 +40,13 @@ const REASON_LABEL: Record<ContentionReason, string> = {
   conference: "Conference",
 };
 
-function reasonLabel(row: Pick<ContentionCandidate, "reasons" | "conferenceGap">, reason: ContentionReason): string {
+function reasonLabel(
+  row: Pick<ContentionCandidate, "teamId" | "reasons" | "conferenceGap">,
+  reason: ContentionReason,
+  assignment: ReturnType<typeof assignField> | null,
+  rankedIds: string[],
+): string {
+  if (reason === "field") return fieldReasonLabel(row.teamId, assignment, rankedIds);
   if (reason !== "conference") return REASON_LABEL[reason];
   if (row.conferenceGap == null) return "Conference";
   if (row.conferenceGap <= 0.05) return "Conf. leader";
@@ -48,22 +58,40 @@ function MoveCard({
   move,
   candidate,
   metrics,
+  lastResult,
+  assignment,
+  rankedIds,
   onApprove,
 }: {
   team: CbbTeam;
   move: ContentionMove;
   candidate?: ContentionCandidate;
   metrics: Map<string, CbbTeamMetrics>;
+  lastResult: string | null;
+  assignment: ReturnType<typeof assignField> | null;
+  rankedIds: string[];
   onApprove: () => void;
 }) {
   const reasons = (candidate?.reasons.length ? candidate.reasons : move.reasons).map((reason) =>
-    reasonLabel({ reasons: candidate?.reasons ?? move.reasons, conferenceGap: candidate?.conferenceGap ?? null }, reason),
+    reasonLabel(
+      { teamId: move.teamId, reasons: candidate?.reasons ?? move.reasons, conferenceGap: candidate?.conferenceGap ?? null },
+      reason,
+      assignment,
+      rankedIds,
+    ),
   );
   return (
     <li className={`cbb-cont-move is-${move.kind}`}>
       <TeamLogo team={team} />
       <span className="cbb-cont-move-body">
-        <strong>{team.shortName}</strong>
+        <strong>
+          {team.shortName}
+          {lastResult ? (
+            <span className={`cbb-last-result${lastResult.startsWith("W") ? " is-win" : " is-loss"}`}>
+              {lastResult}
+            </span>
+          ) : null}
+        </strong>
         <em>
           {shortCbbConference(team.conference)} · {formatRecord(team.wins, team.losses)} ·{" "}
           {formatRank(overallAverage(metrics.get(team.id)), 1)}
@@ -81,11 +109,22 @@ export function ContentionTab({
   teams,
   metrics,
   snapshot,
+  conferences,
   approvedIds,
   eliminatedIds = [],
   onApprovedIds,
 }: Props) {
   const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
+  const assignment = useMemo(() => {
+    if (!snapshot) return null;
+    return assignField(
+      snapshot.sCurve,
+      teamsById,
+      conferences,
+      bestTeamByConference(teams, teamsById, metrics),
+    );
+  }, [snapshot, teamsById, conferences, teams, metrics]);
+  const rankedIds = snapshot?.sCurve ?? [];
   const candidates = useMemo(
     () => contentionCandidates(teams, metrics, snapshot, undefined, eliminatedIds),
     [teams, metrics, snapshot, eliminatedIds],
@@ -148,6 +187,39 @@ export function ContentionTab({
   const adds = sortMoves(moves.filter((move) => move.kind === "add"));
   const drops = sortMoves(moves.filter((move) => move.kind === "drop"));
   const dropIds = useMemo(() => new Set(drops.map((move) => move.teamId)), [drops]);
+  const moveIds = useMemo(
+    () => [...adds, ...drops].map((move) => move.teamId),
+    [adds, drops],
+  );
+  const moveKey = moveIds.join(",");
+  const [games, setGames] = useState<CbbPlayedGame[]>([]);
+
+  useEffect(() => {
+    const ids = moveKey ? moveKey.split(",") : [];
+    if (!ids.length) return;
+    const controller = new AbortController();
+    fetch(`/api/cbb/schedule?ids=${encodeURIComponent(ids.join(","))}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((res) => res.json() as Promise<{ games?: CbbPlayedGame[] }>)
+      .then((json) => setGames(json.games ?? []))
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setGames([]);
+      });
+    return () => controller.abort();
+  }, [moveKey]);
+
+  const lastResults = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const id of moveIds) {
+      const game = lastPlayedGame(id, games);
+      if (!game) continue;
+      map.set(id, formatLastResult(id, game, teamsById));
+    }
+    return map;
+  }, [moveIds, games, teamsById]);
 
   const approve = (move: ContentionMove) => {
     onApprovedIds(applyContentionMove(approvedIds ?? candidateIds, move));
@@ -165,8 +237,8 @@ export function ContentionTab({
           <p className="eyebrow">In Contention</p>
           <h2>{snapshot ? snapshot.label : "No projection yet"}</h2>
           <p>
-            Last projection field, First 4 Out, Next 4 Out, and any team within {CONTENTION_WITHIN}{" "}
-            of its conference leader&apos;s six-rank average · grouped by conference
+            Last projection field, First 4 Out, Next 4 Out, and teams within {CONTENTION_WITHIN}{" "}
+            of their conference leader when that league is only expected to get an auto bid
             {rosterCount ? ` · ${rosterCount} teams` : ""}
           </p>
         </header>
@@ -200,6 +272,9 @@ export function ContentionTab({
                       move={move}
                       candidate={byCandidate.get(move.teamId)}
                       metrics={metrics}
+                      lastResult={lastResults.get(move.teamId) ?? null}
+                      assignment={assignment}
+                      rankedIds={rankedIds}
                       onApprove={() => approve(move)}
                     />
                   );
@@ -226,6 +301,9 @@ export function ContentionTab({
                       move={move}
                       candidate={byCandidate.get(move.teamId)}
                       metrics={metrics}
+                      lastResult={lastResults.get(move.teamId) ?? null}
+                      assignment={assignment}
+                      rankedIds={rankedIds}
                       onApprove={() => approve(move)}
                     />
                   );
@@ -238,8 +316,8 @@ export function ContentionTab({
 
       {!snapshot ? (
         <p className="cbb-cont-note">
-          Save a Bracketology projection to include the field, First 4 Out, and Next 4 Out. Conference
-          teams within {CONTENTION_WITHIN} of their leader are listed either way.
+          Save a Bracketology projection to include the field, First 4 Out, and Next 4 Out. One-bid
+          conference teams within {CONTENTION_WITHIN} of their leader are listed either way.
         </p>
       ) : null}
 
@@ -274,7 +352,7 @@ export function ContentionTab({
                         <span className="cbb-cont-reasons">
                           {dropIds.has(row.teamId) ? <em>Pending drop</em> : null}
                           {row.reasons.map((reason) => (
-                            <em key={reason}>{reasonLabel(row, reason)}</em>
+                            <em key={reason}>{reasonLabel(row, reason, assignment, rankedIds)}</em>
                           ))}
                         </span>
                       </div>

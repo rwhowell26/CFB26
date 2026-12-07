@@ -458,6 +458,17 @@ export function spotLabel(spot: CbbTeamSpot): string {
   return spot.playIn ? `${spot.seed}-seed · Play-in` : `${spot.seed}-seed`;
 }
 
+/** Compact left-rail mark: F4O / N4O while scrubbing, else the seed number. */
+export function railRankLabel(index: number, spot?: CbbTeamSpot | null): string {
+  const band = spot?.band ?? bandForRank(index + 1);
+  if (band === "first-four-out") return "F4O";
+  if (band === "next-four-out") return "N4O";
+  if (band === "out") return "·";
+  if (spot?.seed != null) return String(spot.seed);
+  if (index >= 0 && index < FIELD_SIZE) return String(seedForFieldIndex(index));
+  return "·";
+}
+
 export function spotForTeam(
   teamId: string,
   rankedIds: string[],

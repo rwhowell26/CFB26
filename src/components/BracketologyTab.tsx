@@ -12,7 +12,7 @@ import {
   playInCap,
   recommendNewTeams,
   remainingAutoBidIds,
-  seedForFieldIndex,
+  railRankLabel,
   seedWorkingPool,
   snapshotFromAssignment,
   spotForTeam,
@@ -23,6 +23,7 @@ import { emptyMetrics, formatRecord, overallAverage, formatRank } from "@/lib/cb
 import {
   FIELD_SIZE,
   FIRST_FOUR_OUT,
+  LOCK_SIZE,
   NEXT_FOUR_OUT,
   PLAY_IN_GAMES,
   PLAY_IN_TEAMS,
@@ -63,7 +64,7 @@ function metricsFor(map: Map<string, CbbTeamMetrics>, id: string): CbbTeamMetric
 function TeamRow({
   team,
   rank,
-  seed,
+  rankLabel,
   role,
   playIn,
   metrics,
@@ -71,12 +72,13 @@ function TeamRow({
 }: {
   team: CbbTeam;
   rank: number;
-  seed?: number;
+  rankLabel: string;
   role?: string;
   playIn?: boolean;
   metrics: CbbTeamMetrics;
   current?: boolean;
 }) {
+  const bandMark = rankLabel === "F4O" || rankLabel === "N4O";
   return (
     <li
       data-current={current ? "true" : undefined}
@@ -84,7 +86,7 @@ function TeamRow({
         playIn ? " play-in" : ""
       }${current ? " is-current" : ""}`}
     >
-      <span className="cbb-scurve-rank">{seed != null ? `${seed}` : "·"}</span>
+      <span className={`cbb-scurve-rank${bandMark ? " is-band" : ""}`}>{rankLabel}</span>
       <span className="cbb-scurve-idx">#{rank}</span>
       <TeamLogo team={team} />
       <strong>
@@ -116,7 +118,7 @@ function ScrubFieldRail({
 }) {
   const railRef = useRef<HTMLOListElement>(null);
   const current = new Set(currentIds);
-  const filledCount = fieldSlots.filter(Boolean).length;
+  const filledCount = fieldSlots.slice(0, FIELD_SIZE).filter(Boolean).length;
   useEffect(() => {
     railRef.current?.querySelector("[data-current='true']")?.scrollIntoView({
       block: "center",
@@ -135,11 +137,13 @@ function ScrubFieldRail({
       <ol ref={railRef}>
         {fieldSlots.map((id, index) => {
           const rank = index + 1;
-          const seed = index < FIELD_SIZE ? seedForFieldIndex(index) : undefined;
           if (!id) {
+            const emptyLabel = railRankLabel(index);
             return (
               <li key={`empty-${rank}`} className="cbb-scurve-row is-empty">
-                <span className="cbb-scurve-rank">{seed ?? "·"}</span>
+                <span className={`cbb-scurve-rank${emptyLabel === "F4O" || emptyLabel === "N4O" ? " is-band" : ""}`}>
+                  {emptyLabel}
+                </span>
                 <span className="cbb-scurve-idx">#{rank}</span>
               </li>
             );
@@ -154,7 +158,7 @@ function ScrubFieldRail({
               key={`${id}-${rank}`}
               team={team}
               rank={rank}
-              seed={spot.seed ?? seed}
+              rankLabel={railRankLabel(index, spot)}
               role={assignment.field.find((item) => item.teamId === id)?.role}
               playIn={spot.playIn}
               metrics={metricsFor(metrics, id)}
@@ -319,7 +323,7 @@ export function BracketologyTab({
     const fieldSlots = visibleFieldSlots(
       curve,
       filledThrough,
-      FIELD_SIZE,
+      LOCK_SIZE,
       comparedTeamIds(draft.confirmedPairs, [left.id, right.id]),
     );
 
@@ -523,7 +527,7 @@ function ProjectionLists({
     rows.sort((left, right) => left.sCurveIndex - right.sCurveIndex);
   }
 
-  const renderIds = (ids: string[], startRank: number) => (
+  const renderIds = (ids: string[], startRank: number, rankLabel: string) => (
     <ol className="cbb-scurve">
       {ids.map((id, index) => {
         const team = teamsById.get(id);
@@ -533,6 +537,7 @@ function ProjectionLists({
             key={id}
             team={team}
             rank={startRank + index}
+            rankLabel={rankLabel}
             metrics={metricsFor(metrics, id)}
           />
         );
@@ -567,7 +572,7 @@ function ProjectionLists({
                       key={row.teamId}
                       team={team}
                       rank={row.sCurveIndex + 1}
-                      seed={row.seed}
+                      rankLabel={String(row.seed)}
                       role={row.role}
                       playIn={row.playIn}
                       metrics={metricsFor(metrics, row.teamId)}
@@ -585,7 +590,7 @@ function ProjectionLists({
           <header className="panel-header">
             <h2>First 4 out</h2>
           </header>
-          {assignment.firstFourOut.length ? renderIds(assignment.firstFourOut, FIELD_SIZE + 1) : (
+          {assignment.firstFourOut.length ? renderIds(assignment.firstFourOut, FIELD_SIZE + 1, "F4O") : (
             <p className="empty-state">None yet.</p>
           )}
         </section>
@@ -593,7 +598,7 @@ function ProjectionLists({
           <header className="panel-header">
             <h2>Next 4 out</h2>
           </header>
-          {assignment.nextFourOut.length ? renderIds(assignment.nextFourOut, FIELD_SIZE + FIRST_FOUR_OUT + 1) : (
+          {assignment.nextFourOut.length ? renderIds(assignment.nextFourOut, FIELD_SIZE + FIRST_FOUR_OUT + 1, "N4O") : (
             <p className="empty-state">None yet.</p>
           )}
         </section>
@@ -601,7 +606,7 @@ function ProjectionLists({
           <header className="panel-header">
             <h2>Recommended</h2>
           </header>
-          {recommendedIds.length ? renderIds(recommendedIds, 1) : (
+          {recommendedIds.length ? renderIds(recommendedIds, 1, "·") : (
             <p className="empty-state">None this board.</p>
           )}
         </section>
