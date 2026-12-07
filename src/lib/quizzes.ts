@@ -5,7 +5,13 @@ import accy6100test3 from "@/data/accy-6100-audit-test-3-questions.json";
 import accy6900 from "@/data/accy-6900-h1-h3-questions.json";
 import accy6900Timeline from "@/data/accy-6900-h2-timeline-questions.json";
 import itAudit from "@/data/it-audit-1-questions.json";
+import itAuditFinal from "@/data/it-audit-final-questions.json";
 import type { QuizQuestion } from "@/lib/quiz";
+
+export type StudySection = {
+  title: string;
+  body: string;
+};
 
 export type QuizDefinition = {
   id: string;
@@ -15,9 +21,20 @@ export type QuizDefinition = {
   source: string;
   storageKey: string;
   questions: QuizQuestion[];
+  studySections?: Record<string, StudySection>;
 };
 
 export const quizzes: QuizDefinition[] = [
+  {
+    id: "it-audit-final",
+    href: "/quiz/it-audit-final",
+    title: itAuditFinal.title,
+    subtitle: itAuditFinal.subtitle,
+    source: itAuditFinal.source,
+    storageKey: "it-audit-final-quiz-v1",
+    questions: itAuditFinal.questions,
+    studySections: itAuditFinal.studySections,
+  },
   {
     id: "accy-6100-audit-test-3",
     href: "/quiz/accy-6100-audit-test-3",

@@ -14,6 +14,8 @@ export type QuizQuestion = {
   explanation: string;
   /** Optional lesson shown before the question so the quiz can teach, not just test. */
   lesson?: string;
+  /** Study-guide section key; the matching body opens after an incorrect answer. */
+  studyRef?: string;
   /** When true, every listed answer letter must be selected and no others. */
   selectAll?: boolean;
 };

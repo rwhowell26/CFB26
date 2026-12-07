@@ -1987,3 +1987,60 @@ a.quiz-hub-card:hover {
   font-weight: 700;
   color: var(--turf-deep) !important;
 }
+
+.quiz-study-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 1.15rem;
+  background: rgba(15, 35, 24, 0.55);
+}
+
+.quiz-study-dialog {
+  width: min(44rem, 100%);
+  max-height: min(88vh, 54rem);
+  overflow: auto;
+  display: grid;
+  gap: 0.65rem;
+  padding: 1.15rem 1.2rem 1.25rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.quiz-study-dialog:focus {
+  outline: 2px solid rgba(31, 107, 69, 0.45);
+  outline-offset: 2px;
+}
+
+.quiz-study-heading {
+  margin: 0;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.85rem;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  color: var(--turf-deep);
+}
+
+.quiz-study-kicker {
+  margin: 0;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.quiz-study-body {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  padding: 0.85rem 0.95rem;
+  border-radius: 14px;
+  background: rgba(231, 237, 223, 0.8);
+  border: 1px solid rgba(31, 107, 69, 0.22);
+}
+
+.quiz-study-dialog .primary-btn {
+  justify-self: start;
+  margin-top: 0.15rem;
+}

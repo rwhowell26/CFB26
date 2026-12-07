@@ -1,3 +1,4 @@
+import itAuditFinal from "../data/it-audit-final-questions.json";
 import {
   applyAnswer,
   answersEqual,
@@ -123,5 +124,17 @@ const multiHit = applyAnswer(
   () => 0,
 );
 assert(multiHit.correct, "select-all should accept the full set in any order");
+
+assert(itAuditFinal.questions.length === 500, "IT audit final should have 500 questions");
+for (const question of itAuditFinal.questions) {
+  const letters = new Set(question.choices.map((choice) => choice.letter));
+  assert(letters.has(question.answer), `Q${question.id} answer must be one of its choices`);
+  assert(Boolean(question.studyRef), `Q${question.id} must cite a study-guide section`);
+  const section =
+    question.studyRef != null
+      ? itAuditFinal.studySections[question.studyRef as keyof typeof itAuditFinal.studySections]
+      : undefined;
+  assert(section && section.body.length > 0, `Q${question.id} study section must have body text`);
+}
 
 console.log("quiz engine self-test passed");

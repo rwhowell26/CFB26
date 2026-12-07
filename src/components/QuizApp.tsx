@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   answerLetters,
   applyAnswer,
@@ -44,7 +44,7 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
     }
     void deal;
     return displayChoices(nextQuestion.choices, Math.random, {
-      remapLetters: !isSelectAll(nextQuestion),
+      remapLetters: !isSelectAll(nextQuestion) && !nextQuestion.studyRef,
     });
   }, [activeId, deal, questions]);
 
@@ -54,6 +54,21 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
   const complete = isComplete(state, total);
   const currentStreak = activeId != null ? (state.streaks[String(activeId)] ?? 0) : 0;
   const progressLabel = `${completed} of ${total} questions completed`;
+  const studySection =
+    question?.studyRef && quiz.studySections ? quiz.studySections[question.studyRef] : undefined;
+  const showStudy = Boolean(feedback && !feedback.correct && studySection);
+
+  useEffect(() => {
+    if (!showStudy) {
+      return;
+    }
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.getElementById("quiz-study-dialog")?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [showStudy]);
 
   const onSubmit = () => {
     if (selected.length === 0 || !question || feedback) {
@@ -187,6 +202,9 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
             aria-disabled={Boolean(feedback)}
             onKeyDown={(event) => {
               if (feedback) {
+                if (showStudy) {
+                  return;
+                }
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   onNext();
@@ -254,9 +272,11 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
                   : "Streak reset. This question goes back into the shuffle."}
               </p>
               <p className="quiz-explanation">{question.explanation}</p>
-              <button type="button" className="primary-btn" onClick={onNext}>
-                {state.queue.length ? "Next question" : "See results"}
-              </button>
+              {showStudy ? null : (
+                <button type="button" className="primary-btn" onClick={onNext}>
+                  {state.queue.length ? "Next question" : "See results"}
+                </button>
+              )}
             </div>
           ) : (
             <button
@@ -269,6 +289,30 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
             </button>
           )}
         </section>
+      ) : null}
+
+      {showStudy && question && studySection ? (
+        <div className="quiz-study-overlay">
+          <div
+            id="quiz-study-dialog"
+            className="quiz-study-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quiz-study-title"
+            tabIndex={-1}
+          >
+            <p className="section-label">Incorrect — restudy this section</p>
+            <h2 id="quiz-study-title" className="quiz-study-heading">
+              {question.studyRef}
+            </h2>
+            <p className="quiz-study-kicker">{studySection.title}</p>
+            <p className="quiz-explanation">{question.explanation}</p>
+            <div className="quiz-study-body">{studySection.body}</div>
+            <button type="button" className="primary-btn" onClick={onNext}>
+              {state.queue.length ? "Got it — next question" : "Got it — see results"}
+            </button>
+          </div>
+        </div>
       ) : null}
     </div>
   );
