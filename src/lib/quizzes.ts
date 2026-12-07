@@ -31,7 +31,7 @@ export const quizzes: QuizDefinition[] = [
     title: itAuditFinal.title,
     subtitle: itAuditFinal.subtitle,
     source: itAuditFinal.source,
-    storageKey: "it-audit-final-quiz-v1",
+    storageKey: "it-audit-final-quiz-v2",
     questions: itAuditFinal.questions,
     studySections: itAuditFinal.studySections,
   },
