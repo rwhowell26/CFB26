@@ -1,7 +1,7 @@
 import { CBB_SEASON_YEAR, KPI_RELEASED } from "./cbb-season";
 import { dropUnreleasedRanks, emptyMetrics } from "./cbb-metrics";
 import { buildTeamNameIndex, lookupTeamByName } from "./cbb-names";
-import type { CbbTeam, CbbTeamMetrics } from "./cbb-types";
+import type { CbbTeam, CbbTeamMetrics, QuadRecord } from "./cbb-types";
 
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36";
@@ -33,10 +33,12 @@ function parseNumber(value: string | number | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+type RankKey = keyof Pick<CbbTeamMetrics, "sor" | "kpi" | "wab" | "net" | "kenpom" | "bpi" | "torvik">;
+
 function setMetric(
   metrics: Record<string, CbbTeamMetrics>,
   teamId: string,
-  key: keyof Pick<CbbTeamMetrics, "sor" | "kpi" | "wab" | "kenpom" | "bpi" | "torvik">,
+  key: RankKey,
   value: number | null,
 ) {
   if (value == null || !Number.isFinite(value) || value <= 0) return;
@@ -46,12 +48,154 @@ function setMetric(
 
 function fillMissing(
   metrics: Record<string, CbbTeamMetrics>,
-  key: keyof Pick<CbbTeamMetrics, "sor" | "kpi" | "wab" | "kenpom" | "bpi" | "torvik">,
+  key: RankKey,
   ranks: Map<string, number>,
 ) {
   for (const [id, rank] of ranks) {
     if (metrics[id]?.[key] == null) setMetric(metrics, id, key, rank);
   }
+}
+
+function setQuads(
+  metrics: Record<string, CbbTeamMetrics>,
+  teamId: string,
+  quads: { quad1: QuadRecord | null; quad2: QuadRecord | null; quad3: QuadRecord | null; quad4: QuadRecord | null },
+) {
+  const row = metrics[teamId] ?? emptyMetrics(teamId);
+  if (row.quad1 && row.quad2 && row.quad3 && row.quad4) return;
+  metrics[teamId] = { ...row, ...quads };
+}
+
+function decodeHtml(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function parseHtmlTableRows(html: string): string[][] {
+  const cleaned = html.replace(/<!--[\s\S]*?-->/g, "");
+  const table = cleaned.match(/<table\b[\s\S]*?<\/table>/i)?.[0] ?? "";
+  const rows: string[][] = [];
+  for (const row of table.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)) {
+    const cells = [...row[0].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((cell) =>
+      decodeHtml(cell[1]!.replace(/<[^>]+>/g, " ")),
+    );
+    if (cells.length) rows.push(cells);
+  }
+  return rows;
+}
+
+export function parseQuadRecord(text: string): QuadRecord | null {
+  const match = text.trim().match(/^(\d+)\s*-\s*(\d+)$/);
+  if (!match) return null;
+  return { wins: Number(match[1]), losses: Number(match[2]) };
+}
+
+export function parseNcaaNetRankings(
+  html: string,
+  index: ReturnType<typeof buildTeamNameIndex<CbbTeam>>,
+): {
+  net: Map<string, number>;
+  quads: Map<string, { quad1: QuadRecord | null; quad2: QuadRecord | null; quad3: QuadRecord | null; quad4: QuadRecord | null }>;
+} {
+  const net = new Map<string, number>();
+  const quads = new Map<
+    string,
+    { quad1: QuadRecord | null; quad2: QuadRecord | null; quad3: QuadRecord | null; quad4: QuadRecord | null }
+  >();
+  for (const cells of parseHtmlTableRows(html)) {
+    const rank = parseNumber(cells[0]);
+    const school = cells[1] ?? "";
+    if (rank == null || !school || /^rank$/i.test(school)) continue;
+    const team = lookupTeamByName(school, index);
+    if (!team) continue;
+    net.set(team.id, rank);
+    quads.set(team.id, {
+      quad1: parseQuadRecord(cells[9] ?? ""),
+      quad2: parseQuadRecord(cells[10] ?? ""),
+      quad3: parseQuadRecord(cells[11] ?? ""),
+      quad4: parseQuadRecord(cells[12] ?? ""),
+    });
+  }
+  return { net, quads };
+}
+
+export function parseNcaaWabRankings(
+  html: string,
+  index: ReturnType<typeof buildTeamNameIndex<CbbTeam>>,
+): Map<string, number> {
+  const ranks = new Map<string, number>();
+  for (const cells of parseHtmlTableRows(html)) {
+    const rank = parseNumber(cells[0]);
+    const school = cells[1] ?? "";
+    if (rank == null || !school || /^rank$/i.test(school)) continue;
+    const team = lookupTeamByName(school, index);
+    if (team) ranks.set(team.id, rank);
+  }
+  return ranks;
+}
+
+export type WarrenNolanCompareRanks = {
+  net: Map<string, number>;
+  kpi: Map<string, number>;
+  sor: Map<string, number>;
+  wab: Map<string, number>;
+  bpi: Map<string, number>;
+  pom: Map<string, number>;
+  trank: Map<string, number>;
+};
+
+export function parseWarrenNolanCompareRanks(
+  html: string,
+  index: ReturnType<typeof buildTeamNameIndex<CbbTeam>>,
+): WarrenNolanCompareRanks {
+  const ranks: WarrenNolanCompareRanks = {
+    net: new Map(),
+    kpi: new Map(),
+    sor: new Map(),
+    wab: new Map(),
+    bpi: new Map(),
+    pom: new Map(),
+    trank: new Map(),
+  };
+  const cleaned = html.replace(/<!--[\s\S]*?-->/g, "");
+  const headerCells = [...(cleaned.match(/<thead[\s\S]*?<\/thead>/i)?.[0] ?? "").matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map(
+    (cell) => decodeHtml(cell[1]!.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, " ")).toLowerCase(),
+  );
+  const col = (label: string) => headerCells.findIndex((name) => name === label);
+  const netIdx = col("net");
+  const kpiIdx = col("kpi");
+  const sorIdx = col("sor");
+  const wabIdx = col("wab");
+  const bpiIdx = col("bpi");
+  const pomIdx = col("pom");
+  const trankIdx = col("t-rank");
+  const tbody = cleaned.match(/<tbody[\s\S]*?<\/tbody>/i)?.[0] ?? cleaned;
+  for (const row of tbody.matchAll(/<tr\b[\s\S]*?<\/tr>/gi)) {
+    const slug = row[0].match(/\/schedule\/([^"'\s]+)/)?.[1]?.replace(/-/g, " ");
+    const cells = [...row[0].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((cell) =>
+      decodeHtml(cell[1]!.replace(/<[^>]+>/g, " ")),
+    );
+    const team = lookupTeamByName(slug ?? "", index) ?? lookupTeamByName(cells[0] ?? "", index);
+    if (!team) continue;
+    const assign = (map: Map<string, number>, idx: number) => {
+      const rank = idx >= 0 ? parseNumber(cells[idx]) : null;
+      if (rank != null) map.set(team.id, rank);
+    };
+    assign(ranks.net, netIdx);
+    assign(ranks.kpi, kpiIdx);
+    assign(ranks.sor, sorIdx);
+    assign(ranks.wab, wabIdx);
+    assign(ranks.bpi, bpiIdx);
+    assign(ranks.pom, pomIdx);
+    assign(ranks.trank, trankIdx);
+  }
+  return ranks;
 }
 
 /** Rank 1 = best when higher scores are better. */
@@ -192,6 +336,25 @@ async function fetchTorvikAndWab(
   return parseTorvikRanks(csv, index);
 }
 
+async function fetchNcaaNet(
+  index: ReturnType<typeof buildTeamNameIndex<CbbTeam>>,
+): Promise<ReturnType<typeof parseNcaaNetRankings>> {
+  const html = await fetchText("https://www.ncaa.com/rankings/basketball-men/d1/ncaa-mens-basketball-net-rankings");
+  return parseNcaaNetRankings(html, index);
+}
+
+async function fetchNcaaWab(index: ReturnType<typeof buildTeamNameIndex<CbbTeam>>): Promise<Map<string, number>> {
+  const html = await fetchText("https://www.ncaa.com/rankings/basketball-men/d1/ncaa-mens-basketball-wab-ranking");
+  return parseNcaaWabRankings(html, index);
+}
+
+async function fetchWarrenNolanCompare(
+  index: ReturnType<typeof buildTeamNameIndex<CbbTeam>>,
+): Promise<WarrenNolanCompareRanks> {
+  const html = await fetchText(`https://www.warrennolan.com/basketball/${CBB_SEASON_YEAR}/compare-rankings`);
+  return parseWarrenNolanCompareRanks(html, index);
+}
+
 async function fetchWarrenNolanRanks(index: ReturnType<typeof buildTeamNameIndex<CbbTeam>>): Promise<{
   kpi: Map<string, number>;
   sor: Map<string, number>;
@@ -240,6 +403,9 @@ export async function fetchCbbMetrics(teams: CbbTeam[]): Promise<Record<string, 
     fetchEspnBpiAndSor(index),
     fetchTorvikAndWab(index),
     fetchWarrenNolanRanks(index),
+    fetchNcaaNet(index),
+    fetchNcaaWab(index),
+    fetchWarrenNolanCompare(index),
   ]);
 
   const kenpom = settled[0].status === "fulfilled" ? settled[0].value : new Map<string, number>();
@@ -249,23 +415,49 @@ export async function fetchCbbMetrics(teams: CbbTeam[]): Promise<Record<string, 
     settled[3].status === "fulfilled"
       ? settled[3].value
       : { kpi: new Map(), sor: new Map(), wab: new Map(), pom: new Map(), trank: new Map() };
+  const ncaaNet =
+    settled[4].status === "fulfilled" ? settled[4].value : { net: new Map<string, number>(), quads: new Map() };
+  const ncaaWab = settled[5].status === "fulfilled" ? settled[5].value : new Map<string, number>();
+  const compare =
+    settled[6].status === "fulfilled"
+      ? settled[6].value
+      : {
+          net: new Map<string, number>(),
+          kpi: new Map<string, number>(),
+          sor: new Map<string, number>(),
+          wab: new Map<string, number>(),
+          bpi: new Map<string, number>(),
+          pom: new Map<string, number>(),
+          trank: new Map<string, number>(),
+        };
 
   for (const [id, value] of kenpom) setMetric(metrics, id, "kenpom", value);
   fillMissing(metrics, "kenpom", nolan.pom);
+  fillMissing(metrics, "kenpom", compare.pom);
 
   for (const [id, value] of espn.bpi) setMetric(metrics, id, "bpi", value);
+  fillMissing(metrics, "bpi", compare.bpi);
 
   for (const [id, value] of torvik.torvik) setMetric(metrics, id, "torvik", value);
   fillMissing(metrics, "torvik", nolan.trank);
+  fillMissing(metrics, "torvik", compare.trank);
 
-  for (const [id, value] of torvik.wab) setMetric(metrics, id, "wab", value);
+  for (const [id, rank] of ncaaWab) setMetric(metrics, id, "wab", rank);
+  fillMissing(metrics, "wab", compare.wab);
   fillMissing(metrics, "wab", nolan.wab);
+  fillMissing(metrics, "wab", torvik.wab);
+
+  for (const [id, rank] of ncaaNet.net) setMetric(metrics, id, "net", rank);
+  fillMissing(metrics, "net", compare.net);
+  for (const [id, quads] of ncaaNet.quads) setQuads(metrics, id, quads);
 
   if (KPI_RELEASED) {
-    for (const [id, rank] of nolan.kpi) setMetric(metrics, id, "kpi", rank);
+    for (const [id, rank] of compare.kpi) setMetric(metrics, id, "kpi", rank);
+    fillMissing(metrics, "kpi", nolan.kpi);
   }
 
   for (const [id, rank] of espn.sorRank) setMetric(metrics, id, "sor", rank);
+  fillMissing(metrics, "sor", compare.sor);
   fillMissing(metrics, "sor", nolan.sor);
 
   for (const id of Object.keys(metrics)) {

@@ -17,6 +17,7 @@ const ALIASES: Record<string, string> = {
   "saint john's": "st johns",
   "saint johns": "st johns",
   "st johns": "st johns",
+  "st johns ny": "st johns",
   "st. mary's": "saint marys",
   "saint mary's": "saint marys",
   "st mary's": "saint marys",
@@ -24,7 +25,9 @@ const ALIASES: Record<string, string> = {
   "st marys": "saint marys",
   "saint marys": "saint marys",
   "st marys college": "saint marys",
+  "st marys ca": "saint marys",
   "saint marys college": "saint marys",
+  "saint marys ca": "saint marys",
   "mary's": "saint marys",
   pitt: "pittsburgh",
   "penn st.": "penn state",
@@ -69,6 +72,7 @@ const ALIASES: Record<string, string> = {
   "vcu": "virginia commonwealth",
   "ucf": "central florida",
   "usc": "southern california",
+  "southern california": "southern california",
   "ucla": "ucla",
   "byu": "byu",
   "tcu": "tcu",
@@ -107,8 +111,55 @@ const ALIASES: Record<string, string> = {
   "boston university": "boston university",
   "grambling state": "grambling",
   "grambling st": "grambling",
-  "se louisiana": "southeastern louisiana",
-  "southeastern la": "southeastern louisiana",
+  "se louisiana": "se louisiana",
+  "southeastern la": "se louisiana",
+  "southeastern louisiana": "se louisiana",
+  "south fla": "south florida",
+  "fla atlantic": "florida atlantic",
+  "col of charleston": "college of charleston",
+  "am corpus christi": "texas am corpus christi",
+  "texas am cc": "texas am corpus christi",
+  "cal st fullerton": "cal state fullerton",
+  "csu bakersfield": "bakersfield",
+  "cal state bakersfield": "bakersfield",
+  "western mich": "western michigan",
+  "central mich": "central michigan",
+  "eastern mich": "eastern michigan",
+  "northern ariz": "northern arizona",
+  "northern colo": "northern colorado",
+  "western caro": "western carolina",
+  "north ala": "north alabama",
+  "middle tenn": "mtsu",
+  "middle tennessee": "mtsu",
+  "eastern ky": "eastern kentucky",
+  "eastern wash": "eastern washington",
+  "southern ill": "s illinois",
+  "southern ind": "s indiana",
+  "southern indiana": "s indiana",
+  "eastern ill": "e illinois",
+  "western ill": "w illinois",
+  "northern ky": "northern kentucky",
+  "central conn st": "c connecticut",
+  "central conn state": "c connecticut",
+  "central connecticut": "c connecticut",
+  "southeast mo st": "southeast missouri state",
+  "southeast mo state": "southeast missouri state",
+  "army west point": "army",
+  "mississippi val": "miss valley st",
+  "mississippi valley state": "miss valley st",
+  "west ga": "west georgia",
+  "southern u": "southern",
+  "ark pine bluff": "ar pine bluff",
+  "arkansas pine bluff": "ar pine bluff",
+  "ut rio grande": "texas rio grande valley",
+  "usc upstate": "sc upstate",
+  "south carolina upstate": "sc upstate",
+  alcorn: "alcorn state",
+  "lamar university": "lamar",
+  "lmu ca": "loyola marymount",
+  "queens nc": "queens",
+  "st thomas mn": "st thomas",
+  uni: "northern iowa",
   "cal baptist": "california baptist",
   "ca baptist": "california baptist",
   "california baptist": "california baptist",
@@ -207,10 +258,42 @@ const ALIASES: Record<string, string> = {
   "liu sharks": "long island",
 };
 
+const CAMPUS_QUALIFIERS = new Set([
+  "state",
+  "st",
+  "central",
+  "tech",
+  "city",
+  "am",
+  "poly",
+  "international",
+  "christian",
+  "baptist",
+  "valley",
+]);
+
+function nameVariants(normalized: string): string[] {
+  const keys = new Set<string>([
+    normalized,
+    normalized.replace(/ state$/g, " st"),
+    normalized.replace(/ st$/g, " state"),
+  ]);
+  const parts = normalized.split(" ").filter(Boolean);
+  const last = parts[parts.length - 1];
+  if (parts.length >= 3 && last && !CAMPUS_QUALIFIERS.has(last)) {
+    const withoutLast = parts.slice(0, -1).join(" ");
+    keys.add(withoutLast);
+    keys.add(withoutLast.replace(/ state$/g, " st"));
+    keys.add(withoutLast.replace(/ st$/g, " state"));
+  }
+  return [...keys];
+}
+
 export function normalizeTeamName(name: string): string {
   let value = name
     .toLowerCase()
     .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/university of /g, "")
     .replace(/^the /g, "")
     .replace(/a\s*&\s*m/g, "am")
@@ -220,6 +303,7 @@ export function normalizeTeamName(name: string): string {
     .replace(/-/g, " ")
     .replace(/\bsaint\b/g, "st")
     .replace(/\s+college$/g, "")
+    .replace(/\s+(ny|ca|nc|mn|pa)$/g, "")
     .replace(/\s+/g, " ")
     .trim();
   value = value.replace(/\s+and\s+/g, " ");
@@ -233,10 +317,7 @@ export function teamMatchKeys(team: {
 }): string[] {
   const keys = new Set<string>();
   for (const raw of [team.name, team.shortName, team.abbreviation]) {
-    const normalized = normalizeTeamName(raw);
-    keys.add(normalized);
-    keys.add(normalized.replace(/ state$/g, " st"));
-    keys.add(normalized.replace(/ st$/g, " state"));
+    for (const key of nameVariants(normalizeTeamName(raw))) keys.add(key);
   }
   return [...keys];
 }
@@ -254,10 +335,9 @@ export function buildTeamNameIndex<T extends { name: string; shortName: string; 
 }
 
 export function lookupTeamByName<T>(name: string, index: Map<string, T>): T | undefined {
-  const normalized = normalizeTeamName(name);
-  return (
-    index.get(normalized) ??
-    index.get(normalized.replace(/ state$/g, " st")) ??
-    index.get(normalized.replace(/ st$/g, " state"))
-  );
+  for (const key of nameVariants(normalizeTeamName(name))) {
+    const hit = index.get(key);
+    if (hit) return hit;
+  }
+  return undefined;
 }

@@ -102,7 +102,7 @@ export async function fetchCbbPayload(year = CBB_SEASON_YEAR): Promise<{
   metrics: Record<string, CbbTeamMetrics>;
   conferences: string[];
 }> {
-  return cachedFetch(`cbb-standings-${year}-v4`, 5 * 60 * 1000, async () => {
+  return cachedFetch(`cbb-standings-${year}-v5`, 5 * 60 * 1000, async () => {
     const [data, colors, lsuGames] = await Promise.all([
       getJson<StandingsNode>(`${ESPN_V2}/standings?group=50&season=${year}`),
       fetchTeamColorMap(),
