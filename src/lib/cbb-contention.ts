@@ -1,4 +1,4 @@
-import { sortByMetrics } from "./cbb-bracket";
+import { sortByMetrics, spotForTeam, type FieldAssignment } from "./cbb-bracket";
 import { shortCbbConference } from "./cbb-conferences";
 import { overallAverage } from "./cbb-metrics";
 import { CONTENTION_WITHIN } from "./cbb-season";
@@ -42,6 +42,27 @@ export function projectionContentionIds(snapshot: CbbSnapshot | null): {
   };
 }
 
+/** True when the last projection has no at-large from this league (auto-bid only). */
+export function conferenceExpectedOneBid(
+  conference: string,
+  snapshot: CbbSnapshot | null,
+  teamsById: Map<string, CbbTeam>,
+): boolean {
+  if (!snapshot) return true;
+  return !snapshot.atLargeIds.some((id) => teamsById.get(id)?.conference === conference);
+}
+
+export function fieldReasonLabel(
+  teamId: string,
+  assignment: FieldAssignment | null,
+  rankedIds: string[] = [],
+): string {
+  if (!assignment) return "Field";
+  const spot = spotForTeam(teamId, rankedIds, assignment);
+  if (spot.seed == null) return "Field";
+  return spot.playIn ? `${spot.seed}-seed PI` : `${spot.seed}-seed`;
+}
+
 export function conferenceLeaderAverages(
   teams: CbbTeam[],
   metrics: Map<string, CbbTeamMetrics>,
@@ -69,6 +90,7 @@ export function contentionCandidates(
   eliminatedIds: Iterable<string> = [],
 ): ContentionCandidate[] {
   const skip = eliminatedIds instanceof Set ? eliminatedIds : new Set(eliminatedIds);
+  const teamsById = new Map(teams.map((team) => [team.id, team]));
   const projection = projectionContentionIds(snapshot);
   const leaders = conferenceLeaderAverages(teams, metrics, skip);
   const byId = new Map<string, ContentionCandidate>();
@@ -101,10 +123,9 @@ export function contentionCandidates(
     if (average == null || !leader) continue;
     const gap = average - leader.average;
     if (gap > within) continue;
+    if (!conferenceExpectedOneBid(team.conference, snapshot, teamsById)) continue;
     upsert(team.id, "conference", { conferenceGap: gap, conferenceLeaderId: leader.teamId });
   }
-
-  const teamsById = new Map(teams.map((team) => [team.id, team]));
   const ids = sortByMetrics([...byId.keys()], teamsById, metrics);
   const reasonOrder: ContentionReason[] = ["field", "first-four-out", "next-four-out", "conference"];
   return ids.map((id) => {

@@ -35,6 +35,8 @@ export const RECOMMEND_WITHIN = 15;
 export const CONTENTION_WITHIN = 50;
 export const CBB_STORE_SCHEMA_VERSION = 6;
 export const LOCK_SIZE = FIELD_SIZE + FIRST_FOUR_OUT + NEXT_FOUR_OUT;
+/** Max team IDs accepted by the CBB schedule endpoint in one request. */
+export const CBB_SCHEDULE_TEAM_LIMIT = 64;
 /** Completed seed-list spots shown beside the current compare. */
 export const COMPLETED_ABOVE = 8;
 

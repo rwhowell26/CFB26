@@ -1,6 +1,6 @@
 import { normalizeHex } from "./team-colors";
 import { applyCbbGameOverrides, applyCbbRecordOverrides, LSU_CBB_ID } from "./cbb-overrides";
-import { CBB_SEASON_YEAR } from "./cbb-season";
+import { CBB_SCHEDULE_TEAM_LIMIT, CBB_SEASON_YEAR } from "./cbb-season";
 import { fetchCbbMetrics } from "./cbb-feeds";
 import { emptyMetrics } from "./cbb-metrics";
 import type { CbbPlayedGame, CbbTeam, CbbTeamMetrics } from "./cbb-types";
@@ -186,8 +186,10 @@ async function fetchOneCbbSchedule(teamId: string, year: number): Promise<CbbPla
     const data = await getJson<{
       events?: Array<{
         id?: string;
+        date?: string;
         competitions?: Array<{
           id?: string;
+          date?: string;
           status?: { type?: { name?: string; state?: string; completed?: boolean } };
           competitors?: Array<{
             homeAway?: string;
@@ -229,6 +231,12 @@ async function fetchOneCbbSchedule(teamId: string, year: number): Promise<CbbPla
         awayTeamId: awayId,
         winnerId,
         status,
+        date:
+          typeof event.date === "string"
+            ? event.date
+            : typeof competition?.date === "string"
+              ? competition.date
+              : null,
       });
     }
     return games;
@@ -239,7 +247,7 @@ export async function fetchCbbSchedules(
   teamIds: string[],
   year = CBB_SEASON_YEAR,
 ): Promise<CbbPlayedGame[]> {
-  const unique = [...new Set(teamIds.filter(Boolean))].slice(0, 4);
+  const unique = [...new Set(teamIds.filter(Boolean))].slice(0, CBB_SCHEDULE_TEAM_LIMIT);
   const lists = await Promise.all(unique.map((id) => fetchOneCbbSchedule(id, year)));
   const byId = new Map<string, CbbPlayedGame>();
   for (const game of lists.flat()) byId.set(game.id, game);

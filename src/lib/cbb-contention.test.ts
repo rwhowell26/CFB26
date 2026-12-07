@@ -3,14 +3,17 @@ import { test } from "node:test";
 import {
   applyContentionMove,
   applyContentionMoves,
+  conferenceExpectedOneBid,
   conferenceLeaderAverages,
   contentionCandidates,
   contentionMoves,
   contentionRosterIds,
+  fieldReasonLabel,
   groupContentionByConference,
   projectionContentionIds,
   withCandidateReasons,
 } from "./cbb-contention";
+import type { FieldAssignment } from "./cbb-bracket";
 import { emptyMetrics } from "./cbb-metrics";
 import { CONTENTION_WITHIN } from "./cbb-season";
 import type { CbbSnapshot, CbbTeam, CbbTeamMetrics } from "./cbb-types";
@@ -139,6 +142,62 @@ test("eliminated teams stay off the roster and do not create add or drop moves",
   );
 });
 
+test("conference-chase skips multi-bid leagues from a saved projection", () => {
+  const teams = [
+    team("duke", "ACC"),
+    team("unc", "ACC"),
+    team("wake", "ACC"),
+    team("furman", "SoCon"),
+    team("wofford", "SoCon"),
+  ];
+  const map = new Map<string, CbbTeamMetrics>([
+    ["duke", metrics("duke", 5)],
+    ["unc", metrics("unc", 20)],
+    ["wake", metrics("wake", 40)],
+    ["furman", metrics("furman", 80)],
+    ["wofford", metrics("wofford", 90)],
+  ]);
+  const rows = contentionCandidates(
+    teams,
+    map,
+    snapshot({
+      atLargeIds: ["duke", "unc"],
+      autoBidByConference: { ACC: "duke", SoCon: "furman" },
+    }),
+  );
+  const ids = rows.map((row) => row.teamId);
+  assert.ok(ids.includes("duke"));
+  assert.ok(ids.includes("unc"));
+  assert.ok(!ids.includes("wake"));
+  assert.ok(ids.includes("furman"));
+  assert.ok(ids.includes("wofford"));
+  assert.ok(rows.find((row) => row.teamId === "wofford")?.reasons.includes("conference"));
+  assert.equal(conferenceExpectedOneBid("ACC", snapshot({ atLargeIds: ["duke"] }), new Map(teams.map((row) => [row.id, row]))), false);
+  assert.equal(conferenceExpectedOneBid("SoCon", snapshot({ atLargeIds: ["duke"] }), new Map(teams.map((row) => [row.id, row]))), true);
+});
+
+test("field reason uses the current seed instead of Field", () => {
+  const assignment: FieldAssignment = {
+    field: [{ teamId: "duke", role: "at-large", sCurveIndex: 0, seed: 1, playIn: false }],
+    atLargeIds: ["duke"],
+    autoBidByConference: {},
+    firstFourOut: [],
+    nextFourOut: [],
+    unrepresented: [],
+    autoBidsReserved: 0,
+    autoBidsTotal: 0,
+  };
+  assert.equal(fieldReasonLabel("duke", assignment, ["duke"]), "1-seed");
+  assert.equal(
+    fieldReasonLabel("wake", {
+      ...assignment,
+      field: [{ teamId: "wake", role: "at-large", sCurveIndex: 40, seed: 11, playIn: true }],
+    }, ["wake"]),
+    "11-seed PI",
+  );
+  assert.equal(fieldReasonLabel("missing", null), "Field");
+});
+
 test("last projection teams are included even if they are far from their conference leader", () => {
   const teams = [team("duke", "ACC"), team("wake", "ACC"), team("bubble", "A-10")];
   const map = new Map<string, CbbTeamMetrics>([
@@ -184,7 +243,7 @@ test("new and eliminated teams become pending adds and drops", () => {
       ["ivy-leader", metrics("ivy-leader", 5)],
       ["drop", metrics("drop", 200)],
     ]),
-    snapshot({ atLargeIds: ["keep"] }),
+    snapshot({ atLargeIds: ["keep"], firstFourOut: ["add"] }),
   );
   const candidateIds = candidates.map((row) => row.teamId);
   const moves = withCandidateReasons(contentionMoves(candidateIds, ["keep", "drop"]), candidates);
@@ -192,7 +251,7 @@ test("new and eliminated teams become pending adds and drops", () => {
   const drops = moves.filter((move) => move.kind === "drop").map((move) => move.teamId);
   assert.ok(adds.includes("add"));
   assert.deepEqual(drops, ["drop"]);
-  assert.ok(moves.find((move) => move.teamId === "add")?.reasons.includes("conference"));
+  assert.ok(moves.find((move) => move.teamId === "add")?.reasons.includes("first-four-out"));
 });
 
 test("approving an add or drop updates the roster", () => {

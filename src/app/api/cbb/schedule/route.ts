@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { fetchCbbSchedules } from "@/lib/cbb-espn";
-import { CBB_SEASON_YEAR } from "@/lib/cbb-season";
+import { CBB_SCHEDULE_TEAM_LIMIT, CBB_SEASON_YEAR } from "@/lib/cbb-season";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     .split(",")
     .map((id) => id.trim())
     .filter(Boolean)
-    .slice(0, 4);
+    .slice(0, CBB_SCHEDULE_TEAM_LIMIT);
   if (!teamIds.length) {
     return NextResponse.json({ games: [] });
   }

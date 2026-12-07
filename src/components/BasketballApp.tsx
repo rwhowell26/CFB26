@@ -196,6 +196,7 @@ export function BasketballApp() {
           teams={teams}
           metrics={metrics}
           snapshot={latest}
+          conferences={conferences}
           approvedIds={store.contentionApprovedIds}
           eliminatedIds={store.eliminatorEliminatedIds ?? []}
           onApprovedIds={(ids) => patchStore({ contentionApprovedIds: ids })}

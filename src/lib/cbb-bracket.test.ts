@@ -10,6 +10,7 @@ import {
   padAboveSlots,
   recommendNewTeams,
   remainingAutoBidIds,
+  railRankLabel,
   seedForFieldIndex,
   seedLinePlayInGames,
   seedLinePlayInTeams,
@@ -815,4 +816,23 @@ test("spotFromRank shows seed and play-in as the seed list is built", () => {
   assert.equal(spotLabel(spotFromRank(1)), "1-seed");
   assert.equal(spotLabel(spotFromRank(69)), "16-seed · Play-in");
   assert.equal(spotLabel(spotFromRank(77)), "First 4 out");
+});
+
+test("railRankLabel shows F4O and N4O instead of 14/15 seeds", () => {
+  assert.equal(railRankLabel(0), "1");
+  assert.equal(railRankLabel(FIELD_SIZE), "F4O");
+  assert.equal(railRankLabel(FIELD_SIZE + 3), "F4O");
+  assert.equal(railRankLabel(FIELD_SIZE + 4), "N4O");
+  assert.equal(
+    railRankLabel(60, { rank: 61, seed: 14, playIn: false, band: "first-four-out" }),
+    "F4O",
+  );
+  assert.equal(
+    railRankLabel(64, { rank: 65, seed: 15, playIn: false, band: "next-four-out" }),
+    "N4O",
+  );
+  assert.equal(
+    railRankLabel(10, { rank: 11, seed: 3, playIn: false, band: "field" }),
+    "3",
+  );
 });
