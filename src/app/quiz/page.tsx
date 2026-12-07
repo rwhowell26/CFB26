@@ -3,7 +3,7 @@ import { QuizHub } from "@/components/QuizHub";
 
 export const metadata: Metadata = {
   title: "Practice quizzes",
-  description: "Choose a practice quiz. Questions stay in the deck until you get them right twice in a row.",
+  description: "Choose a practice quiz. Each quiz lists how many times you need to get a question right before it leaves the deck.",
 };
 
 export default function QuizIndexPage() {

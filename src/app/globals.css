@@ -1909,6 +1909,18 @@ a.primary-btn {
   border: 1px solid rgba(138, 75, 22, 0.25);
 }
 
+.quiz-feedback.skip {
+  background: rgba(244, 240, 232, 0.95);
+  border: 1px solid rgba(20, 32, 26, 0.16);
+}
+
+.quiz-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
 .quiz-feedback-title {
   margin: 0;
   font-weight: 700;

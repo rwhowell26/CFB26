@@ -6,7 +6,7 @@ import accy6900 from "@/data/accy-6900-h1-h3-questions.json";
 import accy6900Timeline from "@/data/accy-6900-h2-timeline-questions.json";
 import itAudit from "@/data/it-audit-1-questions.json";
 import itAuditFinal from "@/data/it-audit-final-questions.json";
-import type { QuizQuestion } from "@/lib/quiz";
+import { MASTERY_STREAK, type QuizQuestion } from "@/lib/quiz";
 
 export type StudySection = {
   title: string;
@@ -22,6 +22,8 @@ export type QuizDefinition = {
   storageKey: string;
   questions: QuizQuestion[];
   studySections?: Record<string, StudySection>;
+  /** Consecutive correct answers required to complete a question. Defaults to two. */
+  masteryStreak?: number;
 };
 
 export const quizzes: QuizDefinition[] = [
@@ -34,6 +36,7 @@ export const quizzes: QuizDefinition[] = [
     storageKey: "it-audit-final-quiz-v2",
     questions: itAuditFinal.questions,
     studySections: itAuditFinal.studySections,
+    masteryStreak: 1,
   },
   {
     id: "accy-6100-audit-test-3",
@@ -110,4 +113,8 @@ export function quizQuestionIds(quiz: QuizDefinition): number[] {
 
 export function quizQuestionMap(quiz: QuizDefinition): Map<number, QuizQuestion> {
   return new Map(quiz.questions.map((question) => [question.id, question]));
+}
+
+export function quizMasteryStreak(quiz: QuizDefinition): number {
+  return Math.max(1, quiz.masteryStreak ?? MASTERY_STREAK);
 }

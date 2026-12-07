@@ -9,8 +9,8 @@ export function QuizHub() {
           <p className="eyebrow">Practice tests</p>
           <h1 className="quiz-title">Choose a quiz</h1>
           <p className="tagline">
-            Same rules on every test: one question at a time, and a question stays in the shuffle
-            until you get it right twice in a row.
+            One question at a time. Each quiz tells you how many correct answers it takes to clear
+            a question. Skip reveals the answer and puts that question back in the shuffle.
           </p>
         </div>
         <div className="quiz-top-actions">

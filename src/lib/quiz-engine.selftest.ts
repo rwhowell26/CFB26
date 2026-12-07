@@ -5,6 +5,7 @@ import {
   createInitialState,
   insertIntoShuffle,
   parseStoredState,
+  skipQuestion,
   type QuizQuestion,
 } from "./quiz";
 
@@ -75,6 +76,31 @@ const miss = applyAnswer({ ...start, queue: [1, 2] }, "A", questions, () => 0);
 assert(!miss.correct, "wrong answer should not count");
 assert(miss.streak === 0, "wrong answer should reset the streak");
 assert(miss.state.queue.includes(1), "wrong answer should return the question to the shuffle");
+
+const once = applyAnswer({ ...start, queue: [1, 2] }, "B", questions, () => 0, 1);
+assert(once.correct, "correct answer should count at mastery 1");
+assert(once.masteredNow, "one correct should complete the question when mastery is 1");
+assert(!once.state.queue.includes(1), "mastery-1 question should leave the deck after one hit");
+
+const skipped = skipQuestion({ ...start, queue: [1, 2] }, () => 0);
+assert(skipped.skipped, "skip should be marked");
+assert(!skipped.correct, "skip should not count as correct");
+assert(!skipped.masteredNow, "skip should not complete the question");
+assert(skipped.state.queue.includes(1), "skipped question should return to the shuffle");
+assert(skipped.state.queue[0] !== 1, "skip should not immediately repeat when another question remains");
+assert(skipped.state.streaks["1"] === 0, "skip should reset the streak");
+
+const promoted = parseStoredState(
+  JSON.stringify({
+    streaks: { "1": 1, "2": 0 },
+    mastered: [],
+    queue: [1, 2],
+  }),
+  [1, 2],
+  1,
+);
+assert(promoted?.mastered.includes(1), "a saved streak of 1 should complete under mastery 1");
+assert(!promoted?.queue.includes(1), "promoted questions should leave the queue");
 
 const restored = parseStoredState(
   JSON.stringify({

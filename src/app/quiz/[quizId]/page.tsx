@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { QuizApp } from "@/components/QuizApp";
-import { getQuiz, quizzes } from "@/lib/quizzes";
+import { getQuiz, quizMasteryStreak, quizzes } from "@/lib/quizzes";
 
 export function generateStaticParams() {
   return quizzes.map((quiz) => ({ quizId: quiz.id }));
@@ -17,7 +17,9 @@ export async function generateMetadata({
   }
   return {
     title: `${quiz.title} quiz`,
-    description: `${quiz.subtitle}. Questions stay in the deck until you get them right twice in a row.`,
+    description: `${quiz.subtitle}. Questions stay in the deck until you get them right ${
+      quizMasteryStreak(quiz) === 1 ? "once" : "twice in a row"
+    }.`,
   };
 }
 

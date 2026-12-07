@@ -9,17 +9,23 @@ import {
   displayChoices,
   isComplete,
   isSelectAll,
-  MASTERY_STREAK,
   pendingStreakCount,
+  skipQuestion,
   type DisplayChoice,
 } from "@/lib/quiz";
-import { quizQuestionIds, quizQuestionMap, type QuizDefinition } from "@/lib/quizzes";
+import {
+  quizMasteryStreak,
+  quizQuestionIds,
+  quizQuestionMap,
+  type QuizDefinition,
+} from "@/lib/quizzes";
 import { saveQuizState, useIsClient, useQuizStore } from "@/lib/quiz-store";
 
 type Feedback = {
   correct: boolean;
   masteredNow: boolean;
   streak: number;
+  skipped?: boolean;
 };
 
 export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
@@ -50,13 +56,14 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
 
   const completed = state.mastered.length;
   const total = quiz.questions.length;
-  const oneAway = pendingStreakCount(state, ids);
+  const mastery = quizMasteryStreak(quiz);
+  const oneAway = pendingStreakCount(state, ids, mastery);
   const complete = isComplete(state, total);
   const currentStreak = activeId != null ? (state.streaks[String(activeId)] ?? 0) : 0;
   const progressLabel = `${completed} of ${total} questions completed`;
   const studySection =
     question?.studyRef && quiz.studySections ? quiz.studySections[question.studyRef] : undefined;
-  const showStudy = Boolean(feedback && !feedback.correct && studySection);
+  const showStudy = Boolean(feedback && !feedback.correct && !feedback.skipped && studySection);
 
   useEffect(() => {
     if (!showStudy) {
@@ -74,13 +81,28 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
     if (selected.length === 0 || !question || feedback) {
       return;
     }
-    const result = applyAnswer(state, selected.join(","), questions);
+    const result = applyAnswer(state, selected.join(","), questions, Math.random, mastery);
     setReviewId(result.questionId);
     setState(result.state);
     setFeedback({
       correct: result.correct,
       masteredNow: result.masteredNow,
       streak: result.streak,
+    });
+  };
+
+  const onSkip = () => {
+    if (!question || feedback) {
+      return;
+    }
+    const result = skipQuestion(state);
+    setReviewId(result.questionId);
+    setState(result.state);
+    setFeedback({
+      correct: false,
+      masteredNow: false,
+      streak: 0,
+      skipped: true,
     });
   };
 
@@ -149,8 +171,9 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
           <p className="section-label">Questions completed</p>
           <p className="quiz-progress-count">{progressLabel}</p>
           <p className="quiz-progress-hint">
-            A question stays in the shuffle until you get it right {MASTERY_STREAK} times in a
-            row. Miss it and the streak resets.
+            {mastery === 1
+              ? "A question leaves the deck after one correct answer. Skip reveals the answer and puts it back in the shuffle."
+              : `A question stays in the shuffle until you get it right ${mastery} times in a row. Miss it and the streak resets.`}
             {oneAway ? ` ${oneAway} question${oneAway === 1 ? "" : "s"} one correct away.` : ""}
           </p>
         </div>
@@ -169,7 +192,11 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
       {(complete || !question) && !feedback ? (
         <section className="quiz-card quiz-complete">
           <p className="eyebrow">Deck cleared</p>
-          <h2>You completed every question twice in a row.</h2>
+          <h2>
+            {mastery === 1
+              ? "You completed every question."
+              : "You completed every question twice in a row."}
+          </h2>
           <p>All {total} questions are done. Reset the quiz whenever you want another pass.</p>
           <button type="button" className="primary-btn" onClick={onReset}>
             Start over
@@ -180,7 +207,9 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
           <p className="eyebrow">{question.module}</p>
           <p className="quiz-item-meta">
             Question {question.id} of {total}
-            {feedback ? null : ` · ${Math.min(currentStreak, MASTERY_STREAK)}/${MASTERY_STREAK} in a row`}
+            {feedback || mastery === 1
+              ? null
+              : ` · ${Math.min(currentStreak, mastery)}/${mastery} in a row`}
           </p>
           {question.lesson ? (
             <aside className="quiz-lesson" aria-label="Background for this question">
@@ -256,20 +285,32 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
           </div>
 
           {feedback ? (
-            <div className={`quiz-feedback ${feedback.correct ? "ok" : "bad"}`}>
+            <div
+              className={`quiz-feedback ${
+                feedback.correct ? "ok" : feedback.skipped ? "skip" : "bad"
+              }`}
+            >
               <p className="quiz-feedback-title">
-                {feedback.correct
-                  ? feedback.masteredNow
-                    ? "Correct — completed"
-                    : "Correct"
-                  : "Incorrect"}
+                {feedback.skipped
+                  ? "Skipped"
+                  : feedback.correct
+                    ? feedback.masteredNow
+                      ? "Correct — completed"
+                      : "Correct"
+                    : "Incorrect"}
               </p>
               <p>
-                {feedback.correct
-                  ? feedback.masteredNow
-                    ? "Two in a row. This question is removed from the deck."
-                    : `Nice. Get it right one more time in a row to complete it (${feedback.streak}/${MASTERY_STREAK}).`
-                  : "Streak reset. This question goes back into the shuffle."}
+                {feedback.skipped
+                  ? "The answer is below. This question goes back into the shuffle."
+                  : feedback.correct
+                    ? feedback.masteredNow
+                      ? mastery === 1
+                        ? "This question is removed from the deck."
+                        : "Two in a row. This question is removed from the deck."
+                      : `Nice. Get it right one more time in a row to complete it (${feedback.streak}/${mastery}).`
+                    : mastery === 1
+                      ? "This question goes back into the shuffle."
+                      : "Streak reset. This question goes back into the shuffle."}
               </p>
               <p className="quiz-explanation">{question.explanation}</p>
               {showStudy ? null : (
@@ -279,14 +320,19 @@ export function QuizApp({ quiz }: { quiz: QuizDefinition }) {
               )}
             </div>
           ) : (
-            <button
-              type="button"
-              className="primary-btn"
-              onClick={onSubmit}
-              disabled={selected.length === 0}
-            >
-              Check answer
-            </button>
+            <div className="quiz-actions">
+              <button
+                type="button"
+                className="primary-btn"
+                onClick={onSubmit}
+                disabled={selected.length === 0}
+              >
+                Check answer
+              </button>
+              <button type="button" className="ghost-btn" onClick={onSkip}>
+                Skip question
+              </button>
+            </div>
           )}
         </section>
       ) : null}

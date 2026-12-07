@@ -7,7 +7,7 @@ import {
   writeQuizState,
   type QuizState,
 } from "@/lib/quiz";
-import { quizQuestionIds, type QuizDefinition } from "@/lib/quizzes";
+import { quizMasteryStreak, quizQuestionIds, type QuizDefinition } from "@/lib/quizzes";
 
 type QuizBucket = {
   listeners: Set<() => void>;
@@ -70,7 +70,11 @@ export function useQuizStore(quiz: QuizDefinition): [QuizState, (next: QuizState
     const bucket = getBucket(quiz);
     if (!bucket.didHydrate) {
       bucket.didHydrate = true;
-      bucket.memory = loadQuizState(quiz.storageKey, quizQuestionIds(quiz));
+      bucket.memory = loadQuizState(
+        quiz.storageKey,
+        quizQuestionIds(quiz),
+        quizMasteryStreak(quiz),
+      );
     }
     return bucket.memory;
   }, [quiz]);
