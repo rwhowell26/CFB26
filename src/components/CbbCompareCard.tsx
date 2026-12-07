@@ -133,6 +133,7 @@ export function CbbCompareCard({
 
   const rows: MetricRow[] = [
     { key: "overall", label: "Overall", left: leftOverall, right: rightOverall, avg: true },
+    { key: "net", label: "NET", left: leftMetrics.net, right: rightMetrics.net },
     { key: "resume", label: "Resume", left: resumeAverage(leftMetrics), right: resumeAverage(rightMetrics), avg: true },
     { key: "sor", label: "SOR", left: leftMetrics.sor, right: rightMetrics.sor },
     { key: "kpi", label: "KPI", left: leftMetrics.kpi, right: rightMetrics.kpi },

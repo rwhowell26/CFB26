@@ -34,10 +34,11 @@ export type CbbTeamMetrics = {
   sor: number | null;
   kpi: number | null;
   wab: number | null;
+  net: number | null;
   kenpom: number | null;
   bpi: number | null;
   torvik: number | null;
-  /** Quad records need NET; stay blank until that feed exists. */
+  /** Quad records from the official NCAA NET sheet. */
   quad1: QuadRecord | null;
   quad2: QuadRecord | null;
   quad3: QuadRecord | null;

@@ -7,6 +7,7 @@ export function emptyMetrics(teamId: string): CbbTeamMetrics {
     sor: null,
     kpi: null,
     wab: null,
+    net: null,
     kenpom: null,
     bpi: null,
     torvik: null,

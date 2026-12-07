@@ -2651,7 +2651,7 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
 .cbb-compare-board {
   display: grid;
   grid-template-columns: minmax(5.2rem, 1fr) 3.4rem 8.4rem 3.4rem minmax(5.2rem, 1fr);
-  grid-template-rows: auto repeat(9, minmax(0, 1fr)) auto;
+  grid-template-rows: auto repeat(10, minmax(0, 1fr)) auto;
   width: 100%;
   min-height: 0;
   height: 100%;
@@ -2717,12 +2717,12 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
 
 .cbb-compare-col.left .cbb-compare-head {
   grid-column: 1;
-  grid-row: 1 / span 10;
+  grid-row: 1 / span 11;
 }
 
 .cbb-compare-col.right .cbb-compare-head {
   grid-column: 2;
-  grid-row: 1 / span 10;
+  grid-row: 1 / span 11;
 }
 
 .cbb-compare-head > .team-logo {

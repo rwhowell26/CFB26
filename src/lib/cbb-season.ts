@@ -2,11 +2,11 @@
 export const CBB_SEASON_YEAR = 2027;
 export const CBB_SEASON_LABEL = "2026-27";
 /**
- * KPI still publishes last season's final ranks on Warren Nolan until this
- * year's sheet is out. Keep it off so stale ranks do not pull resume / overall
- * averages. Flip this when 2026-27 KPI is released.
+ * 2026-27 KPI, NET, and official WAB are published. Keep this on so those
+ * ranks feed resume / overall averages. Flip it off at the start of a season
+ * until the new sheets replace last year's finals.
  */
-export const KPI_RELEASED = false;
+export const KPI_RELEASED = true;
 export const CBB_STORAGE_KEY = `cbb-bracketology-v1-${CBB_SEASON_YEAR}`;
 export const SPORT_STORAGE_KEY = "cfb26-sport";
 /**
