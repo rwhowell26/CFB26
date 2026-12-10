@@ -23,6 +23,7 @@ const MAX_NAME = 120;
 /** Next D1 championship/postseason session, used when Reed has not set a date. */
 export const NCAA_NEXT_POSTSEASON: Record<string, Record<string, string>> = {
   Football: { "2026-27": "2026-12-18" },
+  "FCS Football": { "2026-27": "2027-01-11" },
   Volleyball: { "2026-27": "2026-12-17" },
   "M Soccer": { "2026-27": "2026-12-11" },
   "W Soccer": { "2026-27": "2026-12-04" },
