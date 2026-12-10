@@ -435,6 +435,34 @@ export function titleLeaders(
   return limit == null ? ranked : ranked.slice(0, limit);
 }
 
+/** Schools still in this year's field for a sport (empty if a champion is already in). */
+export function contentionSchools(
+  sportId?: string | null,
+  overrides?: NcaaTitleOverrides | null,
+  fields?: NcaaFieldOverrides | null,
+  now = new Date(),
+): NcaaSchool[] {
+  if (!sportId) return [];
+  const cell = titleCell(sportId, currentAcademicYear(now), overrides, fields);
+  if (cell.kind !== "field") return [];
+  return cell.schools;
+}
+
+/** Keep ranked title holders, then append in-contention schools that do not have a title yet. */
+export function mergeContentionLeaders(
+  leaders: NcaaTitleLeader[],
+  contention: readonly NcaaSchool[],
+): NcaaTitleLeader[] {
+  if (contention.length === 0) return leaders;
+  const have = new Set(leaders.map((row) => row.school.id));
+  const extra: NcaaTitleLeader[] = [];
+  for (const school of contention) {
+    if (have.has(school.id)) continue;
+    extra.push({ school, name: school.name, titles: 0, rank: 0 });
+  }
+  return extra.length ? [...leaders, ...extra] : leaders;
+}
+
 export function schoolTitleCount(
   schoolId: string,
   overrides?: NcaaTitleOverrides | null,

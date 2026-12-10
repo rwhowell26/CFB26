@@ -30,6 +30,8 @@ import {
   latestChampions,
   mosaicGrid,
   nextPostseasonDate,
+  contentionSchools,
+  mergeContentionLeaders,
   schoolCountWithTitles,
   schoolTitleCount,
   sportById,
@@ -276,6 +278,21 @@ const YearChart = memo(function YearChart({
   const groups = sportsBySeason(sports);
   const columns = `var(--ncaa-sport-col, 9.6rem) repeat(${NCAA_YEARS.length}, var(--ncaa-year-col, 6.2rem))`;
 
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller) return;
+    if (!everySport || !ready) {
+      scroller.classList.remove("is-dense", "is-micro", "is-clipped");
+      scroller.style.removeProperty("--ncaa-cell-h");
+      return;
+    }
+    const run = () => fitEverySportGrid(scroller, sports.length, groups.length);
+    run();
+    const observer = new ResizeObserver(run);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [everySport, sports.length, groups.length, ready, scrollRef]);
+
   if (sports.length === 0) {
     return <p className="ncaa-empty">No titles in that season filter.</p>;
   }
@@ -283,7 +300,7 @@ const YearChart = memo(function YearChart({
   return (
     <div
       ref={scrollRef}
-      className={`ncaa-grid-scroll${ready ? " is-ready" : ""}`}
+      className={`ncaa-grid-scroll${ready ? " is-ready" : ""}${everySport ? " is-every" : ""}`}
       tabIndex={0}
       role="region"
       aria-label="National championships by year"
@@ -384,7 +401,8 @@ const SportRow = memo(function SportRow({
         aria-pressed={selected}
         onClick={() => onSelectSport(sport.id)}
       >
-        <span>{sport.label}</span>
+        <span className="ncaa-sport-full">{sport.label}</span>
+        <span className="ncaa-sport-short">{sport.shortLabel}</span>
         {nextDate ? <span className="ncaa-sport-next">{formatUpcomingDate(nextDate)}</span> : null}
       </button>
       {NCAA_YEARS.map((year) => (
@@ -406,29 +424,51 @@ function LeaderRows({
   rows,
   focusedId,
   ranked,
+  contentionIds,
   onSelect,
 }: {
   rows: NcaaTitleLeader[];
   focusedId: string | null;
   ranked?: boolean;
+  contentionIds?: Set<string>;
   onSelect: (school: NcaaSchool) => void;
 }) {
   return (
-    <ol className={`ncaa-leader-list${ranked ? " is-ranked" : ""}`}>
-      {rows.map((row) => (
-        <li key={row.school.id}>
-          <button
-            type="button"
-            className={focusedId === row.school.id ? "is-active" : ""}
-            onClick={() => onSelect(row.school)}
+    <ol
+      className={`ncaa-leader-list${ranked ? " is-ranked" : ""}`}
+      data-ncaa-leader-count={rows.length}
+    >
+      {rows.map((row) => {
+        const inContention = Boolean(contentionIds?.has(row.school.id));
+        return (
+          <li
+            key={row.school.id}
+            data-ncaa-rank={row.rank}
+            data-ncaa-contention={inContention ? "true" : undefined}
           >
-            {ranked ? <span className="ncaa-leader-rank">{row.rank}</span> : null}
-            <TeamLogo team={row.school} />
-            <span>{row.school.shortName}</span>
-            <strong>{row.titles}</strong>
-          </button>
-        </li>
-      ))}
+            <button
+              type="button"
+              className={`${focusedId === row.school.id ? "is-active" : ""}${inContention ? " is-contention" : ""}`.trim()}
+              onClick={() => onSelect(row.school)}
+              aria-label={
+                inContention
+                  ? `${row.school.name}, ${row.titles} titles, in contention this year`
+                  : undefined
+              }
+            >
+              {ranked ? (
+                <span className="ncaa-leader-rank">{row.rank > 0 ? row.rank : "—"}</span>
+              ) : null}
+              <TeamLogo team={row.school} />
+              <span className="ncaa-leader-name">
+                {row.school.shortName}
+                {inContention ? <em className="ncaa-leader-live">In</em> : null}
+              </span>
+              <strong>{row.titles}</strong>
+            </button>
+          </li>
+        );
+      })}
     </ol>
   );
 }
@@ -440,6 +480,7 @@ function AllTimePanel({
   onQuery,
   onSelect,
   compact,
+  contentionIds,
 }: {
   rows: NcaaTitleLeader[];
   focusedId: string | null;
@@ -447,6 +488,7 @@ function AllTimePanel({
   onQuery: (value: string) => void;
   onSelect: (school: NcaaSchool) => void;
   compact?: boolean;
+  contentionIds?: Set<string>;
 }) {
   const needle = query.trim().toLowerCase();
   const filtered = needle
@@ -458,7 +500,7 @@ function AllTimePanel({
       )
     : rows;
   return (
-    <>
+    <div className={compact ? "ncaa-alltime-panel" : "ncaa-alltime-panel is-modal"}>
       <input
         type="search"
         className="ncaa-alltime-search"
@@ -467,20 +509,75 @@ function AllTimePanel({
         onChange={(event) => onQuery(event.target.value)}
         aria-label="Search all-time champions"
       />
-      <p className="ncaa-alltime-meta">
-        {needle
-          ? `${filtered.length} of ${rows.length} schools`
-          : `${rows.length} schools`}
-      </p>
+      {compact && !needle ? null : (
+        <p className="ncaa-alltime-meta">
+          {needle
+            ? `${filtered.length} of ${rows.length} schools`
+            : `${rows.length} schools`}
+        </p>
+      )}
       <div className={compact ? "ncaa-alltime-scroll" : "ncaa-alltime-full"}>
         {filtered.length ? (
-          <LeaderRows rows={filtered} focusedId={focusedId} ranked onSelect={onSelect} />
+          <LeaderRows
+            rows={filtered}
+            focusedId={focusedId}
+            ranked
+            contentionIds={contentionIds}
+            onSelect={onSelect}
+          />
         ) : (
           <p className="ncaa-empty">No schools match that search.</p>
         )}
       </div>
-    </>
+    </div>
   );
+}
+
+function fitEverySportGrid(
+  scroller: HTMLElement,
+  sportCount: number,
+  seasonCount: number,
+) {
+  const grid = scroller.querySelector<HTMLElement>(".ncaa-grid");
+  if (!grid || sportCount <= 0) return;
+
+  scroller.classList.remove("is-dense", "is-micro");
+  scroller.style.setProperty("--ncaa-cell-h", "4.35rem");
+
+  const available = scroller.clientHeight;
+  if (available < 80) return;
+
+  const gridStyle = getComputedStyle(grid);
+  const padding =
+    parseFloat(gridStyle.paddingTop) + parseFloat(gridStyle.paddingBottom);
+  const gap = parseFloat(gridStyle.rowGap || gridStyle.gap) || 2;
+  const corner = scroller.querySelector<HTMLElement>(".ncaa-grid-corner");
+  const headerH = corner?.getBoundingClientRect().height ?? 40;
+  let seasonH = 0;
+  scroller.querySelectorAll<HTMLElement>(".ncaa-season-label").forEach((el) => {
+    const styles = getComputedStyle(el);
+    seasonH +=
+      el.getBoundingClientRect().height +
+      parseFloat(styles.marginTop) +
+      parseFloat(styles.marginBottom);
+  });
+  const leftover =
+    available - padding - headerH - seasonH - (seasonCount + sportCount) * gap - 24;
+  const fontSize = parseFloat(getComputedStyle(scroller).fontSize) || 16;
+  const natural = fontSize * 4.35;
+  const row = leftover / sportCount;
+  if (row >= natural - 0.5) {
+    scroller.style.removeProperty("--ncaa-cell-h");
+    scroller.classList.remove("is-clipped");
+    return;
+  }
+  const used = Math.max(10, row);
+  scroller.style.setProperty("--ncaa-cell-h", `${used}px`);
+  if (used < 42) scroller.classList.add("is-dense");
+  if (used < 26) scroller.classList.add("is-micro");
+  const usedHeight =
+    padding + headerH + seasonH + (seasonCount + sportCount) * gap + used * sportCount;
+  scroller.classList.toggle("is-clipped", usedHeight > available + 1);
 }
 
 function scrollChartToYear(scroller: HTMLElement | null, year: string, behavior: ScrollBehavior) {
@@ -530,9 +627,21 @@ export function NcaaNationalTab() {
   const [chartReady, setChartReady] = useState(false);
   const decade = decadeById(decadeId);
   const selectedSport = sportById(selectedSportId ?? "");
+  const contention = useMemo(
+    () => contentionSchools(selectedSportId, overrides, fields),
+    [selectedSportId, overrides, fields],
+  );
+  const contentionIds = useMemo(
+    () => new Set(contention.map((school) => school.id)),
+    [contention],
+  );
   const allTime = useMemo(
-    () => titleLeaders(null, null, overrides, selectedSportId),
-    [overrides, selectedSportId],
+    () =>
+      mergeContentionLeaders(
+        titleLeaders(null, null, overrides, selectedSportId),
+        selectedSportId ? contention : [],
+      ),
+    [overrides, selectedSportId, contention],
   );
   const decadeLeaders = useMemo(
     () => titleLeaders(decade, 8, overrides, selectedSportId),
@@ -666,7 +775,7 @@ export function NcaaNationalTab() {
   }, [jumpToYear]);
 
   return (
-    <div className="ncaa-national">
+    <div className={`ncaa-national${everySport ? " is-every" : ""}`}>
       {latest.length > 0 ? (
         <section className="ncaa-latest" aria-label="This academic year">
           <div className="ncaa-latest-copy">
@@ -814,7 +923,7 @@ export function NcaaNationalTab() {
           />
         </section>
         <aside className="ncaa-leaders" aria-label="Title leaders">
-          <section id="ncaa-all-time">
+          <section id="ncaa-all-time" className="ncaa-alltime-section">
             <div className="ncaa-alltime-head">
               <h2>{selectedSport ? `${selectedSport.label} all-time` : "All-time"}</h2>
               <button type="button" className="ghost-btn" onClick={() => setAllTimeOpen(true)}>
@@ -824,6 +933,9 @@ export function NcaaNationalTab() {
             <p className="ncaa-alltime-meta">
               {selectedSport ? `${selectedSport.label} ranks · ` : ""}
               {schoolCount} schools · {crowns.toLocaleString()} titles
+              {contention.length
+                ? ` · ${contention.length} in contention this year`
+                : ""}
             </p>
             <AllTimePanel
               rows={allTime}
@@ -832,9 +944,10 @@ export function NcaaNationalTab() {
               onQuery={setAllTimeQuery}
               onSelect={selectSchool}
               compact
+              contentionIds={contentionIds}
             />
           </section>
-          <section>
+          <section className="ncaa-decade-section">
             <h2>
               {decade.label}
               {selectedSport ? ` ${selectedSport.shortLabel}` : ""} leaders
@@ -843,6 +956,7 @@ export function NcaaNationalTab() {
               rows={decadeLeaders}
               focusedId={focusedId}
               ranked={Boolean(selectedSport)}
+              contentionIds={contentionIds}
               onSelect={selectSchool}
             />
           </section>
@@ -876,6 +990,7 @@ export function NcaaNationalTab() {
               focusedId={focusedId}
               query={allTimeQuery}
               onQuery={setAllTimeQuery}
+              contentionIds={contentionIds}
               onSelect={(school) => {
                 selectSchool(school);
                 setAllTimeOpen(false);
