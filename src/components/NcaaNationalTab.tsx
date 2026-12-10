@@ -50,6 +50,10 @@ import {
 import { fieldSlot } from "@/lib/ncaa-fields";
 import { useNcaaNational } from "@/lib/ncaa-national-storage";
 import { schoolById, schoolByName, type NcaaSchool } from "@/lib/ncaa-schools";
+import {
+  ALL_TIME_DECADE_HIDE_AFTER,
+  allTimeColumnPlan,
+} from "@/lib/ncaa-alltime-fit";
 import { teamFillColors } from "@/lib/team-colors";
 
 function championNames(
@@ -482,6 +486,7 @@ function AllTimePanel({
   onSelect,
   compact,
   contentionIds,
+  onFit,
 }: {
   rows: NcaaTitleLeader[];
   focusedId: string | null;
@@ -490,7 +495,9 @@ function AllTimePanel({
   onSelect: (school: NcaaSchool) => void;
   compact?: boolean;
   contentionIds?: Set<string>;
+  onFit?: (fit: { cols: number; columnWidthRem: number }) => void;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
   const needle = query.trim().toLowerCase();
   const filtered = needle
     ? rows.filter(
@@ -500,8 +507,28 @@ function AllTimePanel({
           row.school.abbreviation.toLowerCase().includes(needle),
       )
     : rows;
+
+  useLayoutEffect(() => {
+    if (!compact) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const run = () => {
+      const next = fitAllTimeList(panel, filtered.length);
+      if (next) onFit?.(next);
+    };
+    run();
+    const observer = new ResizeObserver(run);
+    observer.observe(panel);
+    const scroller = panel.querySelector(".ncaa-alltime-scroll");
+    if (scroller) observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [compact, filtered.length, onFit]);
+
   return (
-    <div className={compact ? "ncaa-alltime-panel" : "ncaa-alltime-panel is-modal"}>
+    <div
+      ref={panelRef}
+      className={compact ? "ncaa-alltime-panel" : "ncaa-alltime-panel is-modal"}
+    >
       <input
         type="search"
         className="ncaa-alltime-search"
@@ -534,6 +561,26 @@ function AllTimePanel({
   );
 }
 
+function fitAllTimeList(panel: HTMLElement, rowCount: number) {
+  const scroller = panel.querySelector<HTMLElement>(".ncaa-alltime-scroll");
+  const list = scroller?.querySelector<HTMLElement>(".ncaa-leader-list");
+  if (!scroller || !list || rowCount <= 0) return null;
+
+  const available = scroller.clientHeight;
+  if (available < 40) return null;
+
+  const plan = allTimeColumnPlan(rowCount, available);
+  list.style.setProperty("--ncaa-leader-cols", String(plan.cols));
+  list.style.setProperty("--ncaa-leader-rows", String(plan.rowsPerCol));
+  scroller.dataset.ncaaFitCols = String(plan.cols);
+  scroller.dataset.ncaaFitRows = String(plan.rowsPerCol);
+  scroller.classList.toggle("is-multi", plan.cols > 1);
+  const rowH = available / plan.rowsPerCol;
+  scroller.classList.toggle("is-dense", rowH < 16);
+  scroller.classList.toggle("is-micro", rowH < 13);
+  return plan;
+}
+
 function fitEverySportGrid(
   scroller: HTMLElement,
   sportCount: number,
@@ -564,7 +611,7 @@ function fitEverySportGrid(
       parseFloat(styles.marginBottom);
   });
   const leftover =
-    available - padding - headerH - seasonH - (seasonCount + sportCount) * gap - 24;
+    available - padding - headerH - seasonH - (seasonCount + sportCount) * gap - 8;
   const fontSize = parseFloat(getComputedStyle(scroller).fontSize) || 16;
   const natural = fontSize * 4.35;
   const row = leftover / sportCount;
@@ -574,13 +621,20 @@ function fitEverySportGrid(
     scroller.classList.remove("is-clipped");
     return;
   }
-  const used = Math.max(10, row);
+  let used = Math.max(7, row);
   scroller.style.setProperty("--ncaa-cell-h", `${used}px`);
   grid.style.setProperty("--ncaa-cell-h", `${used}px`);
   if (used < 42) scroller.classList.add("is-dense");
   if (used < 26) scroller.classList.add("is-micro");
-  const usedHeight =
+  let usedHeight =
     padding + headerH + seasonH + (seasonCount + sportCount) * gap + used * sportCount;
+  if (usedHeight > available + 1) {
+    used = Math.max(7, used - (usedHeight - available) / sportCount);
+    scroller.style.setProperty("--ncaa-cell-h", `${used}px`);
+    grid.style.setProperty("--ncaa-cell-h", `${used}px`);
+    usedHeight =
+      padding + headerH + seasonH + (seasonCount + sportCount) * gap + used * sportCount;
+  }
   scroller.classList.toggle("is-clipped", usedHeight > available + 1);
 }
 
@@ -626,6 +680,12 @@ export function NcaaNationalTab() {
   const [picker, setPicker] = useState<NcaaPickerTarget | null>(null);
   const [allTimeOpen, setAllTimeOpen] = useState(false);
   const [allTimeQuery, setAllTimeQuery] = useState("");
+  const [allTimeFit, setAllTimeFit] = useState({ cols: 1, columnWidthRem: 18 });
+  const applyAllTimeFit = useCallback((fit: { cols: number; columnWidthRem: number }) => {
+    setAllTimeFit((current) =>
+      current.cols === fit.cols && current.columnWidthRem === fit.columnWidthRem ? current : fit,
+    );
+  }, []);
   const scrollRef = useRef<HTMLDivElement>(null);
   const didInit = useRef(false);
   const [chartReady, setChartReady] = useState(false);
@@ -647,6 +707,7 @@ export function NcaaNationalTab() {
       ),
     [overrides, selectedSportId, contention],
   );
+  const hideDecadeLeaders = allTime.length > ALL_TIME_DECADE_HIDE_AFTER;
   const decadeLeaders = useMemo(
     () => titleLeaders(decade, 8, overrides, selectedSportId),
     [decade, overrides, selectedSportId],
@@ -902,7 +963,10 @@ export function NcaaNationalTab() {
         </button>
       </p>
 
-      <div className="ncaa-layout">
+      <div
+        className="ncaa-layout"
+        style={{ "--ncaa-leader-col": `${allTimeFit.columnWidthRem}rem` } as CSSProperties}
+      >
         <section className="ncaa-chart" aria-labelledby="ncaa-chart-label">
           <header className="ncaa-chart-head">
             <h2 id="ncaa-chart-label">{decade.label}</h2>
@@ -926,7 +990,10 @@ export function NcaaNationalTab() {
             onShiftYear={shiftYear}
           />
         </section>
-        <aside className="ncaa-leaders" aria-label="Title leaders">
+        <aside
+          className={`ncaa-leaders${hideDecadeLeaders ? " is-alltime-only" : ""}`}
+          aria-label="Title leaders"
+        >
           <section id="ncaa-all-time" className="ncaa-alltime-section">
             <div className="ncaa-alltime-head">
               <h2>{selectedSport ? `${selectedSport.label} all-time` : "All-time"}</h2>
@@ -949,6 +1016,7 @@ export function NcaaNationalTab() {
               onSelect={selectSchool}
               compact
               contentionIds={contentionIds}
+              onFit={applyAllTimeFit}
             />
           </section>
           <section className="ncaa-decade-section">
