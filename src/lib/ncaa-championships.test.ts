@@ -7,12 +7,14 @@ import {
   NCAA_YEARS,
   applyTitleOverride,
   compareAcademicYears,
+  contentionSchools,
   currentAcademicYear,
   decadeById,
   decadeForYear,
   formatYearLabel,
   isDecadeStartYear,
   latestChampions,
+  mergeContentionLeaders,
   mosaicGrid,
   schoolCountWithTitles,
   schoolTitleCount,
@@ -25,6 +27,7 @@ import {
   titleLeaders,
   totalTitles,
 } from "./ncaa-championships";
+import { addFieldTeam } from "./ncaa-fields";
 import { NCAA_SCHOOLS, schoolByName, searchSchools } from "./ncaa-schools";
 
 test("National sheet has 40 sports and 16 decades", () => {
@@ -208,6 +211,42 @@ test("selecting a sport ranks all-time titles for that sport only", () => {
   assert.equal(basketball[0]?.name, "UCLA");
   assert.ok((basketball[0]?.titles ?? 0) >= 11);
   assert.ok(basketball.every((row) => row.titles <= (basketball[0]?.titles ?? 0)));
+});
+
+test("all-time sport ranks include every school with a title, not a short preview", () => {
+  const football = titleLeaders(null, null, null, "Football");
+  assert.equal(football.length, schoolCountWithTitles(null, "Football"));
+  assert.ok(football.length > 20);
+  assert.ok((football.at(-1)?.titles ?? 0) >= 1);
+  assert.ok((football.at(-1)?.rank ?? 0) >= 1);
+  const overall = titleLeaders(null, null);
+  assert.equal(overall.length, schoolCountWithTitles());
+  assert.ok(overall.length >= 160);
+  assert.ok((overall.at(-1)?.titles ?? 0) >= 1);
+});
+
+test("sport all-time list marks this year's remaining field as in contention", () => {
+  let fields = addFieldTeam({}, "Basketball", "2026-27", "Duke");
+  fields = addFieldTeam(fields, "Basketball", "2026-27", "Gonzaga");
+  const now = new Date("2026-12-10T18:00:00Z");
+  const contention = contentionSchools("Basketball", null, fields, now);
+  assert.deepEqual(
+    contention.map((school) => school.name),
+    ["Duke", "Gonzaga"],
+  );
+  assert.equal(contentionSchools(null, null, fields, now).length, 0);
+  assert.equal(contentionSchools("Football", null, fields, now).length, 0);
+
+  const ranked = titleLeaders(null, null, null, "Basketball");
+  const merged = mergeContentionLeaders(ranked, contention);
+  assert.ok(merged.some((row) => row.name === "UCLA" && row.titles >= 11 && row.rank === 1));
+  const gonzaga = merged.find((row) => row.name === "Gonzaga");
+  assert.ok(gonzaga);
+  assert.equal(gonzaga.titles, 0);
+  assert.equal(gonzaga.rank, 0);
+  assert.equal(merged.at(-1)?.name, "Gonzaga");
+  const duke = merged.find((row) => row.name === "Duke");
+  assert.ok(duke && duke.titles >= 1 && duke.rank >= 1);
 });
 
 test("every-sport view lists all 40 sports; selecting a sport does not hide others", () => {
