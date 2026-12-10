@@ -1,3 +1,5 @@
+import { CBB_D1_SCHOOL_ROWS } from "./cbb-d1-schools";
+
 export type NcaaSchool = {
   id: string;
   name: string;
@@ -16,15 +18,53 @@ function school(
   abbreviation: string,
   color: string | null,
   alternateColor: string | null,
-  aliases: string[] = [],
+  aliases: readonly string[] = [],
 ): NcaaSchool {
   const logo = /^\d+$/.test(id)
     ? `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`
     : null;
-  return { id, name, shortName, abbreviation, color, alternateColor, logo, aliases };
+  return { id, name, shortName, abbreviation, color, alternateColor, logo, aliases: [...aliases] };
 }
 
-export const NCAA_SCHOOLS: NcaaSchool[] = [
+function normalizeSchoolName(value: string): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/['’.]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function mergeSchoolLists(primary: NcaaSchool[], extra: NcaaSchool[]): NcaaSchool[] {
+  const byId = new Map<string, NcaaSchool>();
+  for (const item of primary) {
+    byId.set(item.id, { ...item, aliases: [...item.aliases] });
+  }
+  for (const item of extra) {
+    const existing = byId.get(item.id);
+    if (!existing) {
+      byId.set(item.id, { ...item, aliases: [...item.aliases] });
+      continue;
+    }
+    const seen = new Set(
+      [existing.name, existing.shortName, existing.abbreviation, ...existing.aliases].map(normalizeSchoolName),
+    );
+    for (const name of [item.name, item.shortName, item.abbreviation, ...item.aliases]) {
+      const key = normalizeSchoolName(name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      existing.aliases.push(name);
+    }
+    if (!existing.logo && item.logo) existing.logo = item.logo;
+    if (!existing.color && item.color) existing.color = item.color;
+    if (!existing.alternateColor && item.alternateColor) existing.alternateColor = item.alternateColor;
+  }
+  return [...byId.values()].sort((left, right) => left.name.localeCompare(right.name));
+}
+
+const CHAMPIONSHIP_SCHOOLS: NcaaSchool[] = [
   school("2006", "Akron", "Akron", "AKR", "041e42", "c5b783"),
   school("333", "Alabama", "Alabama", "ALA", "9e1b32", "ffffff"),
   school("298", "Alaska Fairbanks", "Alaska", "AKFB", "0055a5", "ffc72c"),
@@ -193,27 +233,33 @@ export const NCAA_SCHOOLS: NcaaSchool[] = [
   school("2754", "Youngstown State", "Youngstown State", "YSU", "E51935", "690717"),
 ];
 
-const SCHOOLS_BY_ID = new Map(NCAA_SCHOOLS.map((item) => [item.id, item]));
+export const NCAA_SCHOOLS: NcaaSchool[] = mergeSchoolLists(
+  CHAMPIONSHIP_SCHOOLS,
+  CBB_D1_SCHOOL_ROWS.map((row) =>
+    school(row.id, row.name, row.shortName, row.abbreviation, row.color, row.alternateColor, row.aliases ?? []),
+  ),
+);
 
-function normalizeSchoolName(value: string): string {
-  return value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/['’.]/g, "")
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
+const SCHOOLS_BY_ID = new Map(NCAA_SCHOOLS.map((item) => [item.id, item]));
+const CHAMPIONSHIP_IDS = new Set(CHAMPIONSHIP_SCHOOLS.map((item) => item.id));
 
 const SCHOOLS_BY_NAME = new Map<string, NcaaSchool>();
+function indexSchoolName(key: string, item: NcaaSchool) {
+  const normalized = normalizeSchoolName(key);
+  if (!normalized || SCHOOLS_BY_NAME.has(normalized)) return;
+  SCHOOLS_BY_NAME.set(normalized, item);
+}
+function indexSchool(item: NcaaSchool) {
+  indexSchoolName(item.name, item);
+  indexSchoolName(item.shortName, item);
+  indexSchoolName(item.abbreviation, item);
+  for (const alias of item.aliases) indexSchoolName(alias, item);
+}
 for (const item of NCAA_SCHOOLS) {
-  SCHOOLS_BY_NAME.set(normalizeSchoolName(item.name), item);
-  SCHOOLS_BY_NAME.set(normalizeSchoolName(item.shortName), item);
-  SCHOOLS_BY_NAME.set(normalizeSchoolName(item.abbreviation), item);
-  for (const alias of item.aliases) {
-    SCHOOLS_BY_NAME.set(normalizeSchoolName(alias), item);
-  }
+  if (CHAMPIONSHIP_IDS.has(item.id)) indexSchool(item);
+}
+for (const item of NCAA_SCHOOLS) {
+  if (!CHAMPIONSHIP_IDS.has(item.id)) indexSchool(item);
 }
 
 export function schoolById(id: string | null | undefined): NcaaSchool | null {

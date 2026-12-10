@@ -72,6 +72,7 @@ export const NCAA_SEASONS: { id: NcaaSeason; label: string }[] = [
 /** Spreadsheet sport rows, grouped by when the NCAA crowns a champion. */
 export const NCAA_SPORTS: NcaaSport[] = [
   { id: "Football", label: "Football", shortLabel: "FB", season: "fall" },
+  { id: "FCS Football", label: "FCS Football", shortLabel: "FCS", season: "fall" },
   { id: "Volleyball", label: "W Volleyball", shortLabel: "W VB", season: "fall" },
   { id: "M Soccer", label: "M Soccer", shortLabel: "M Soc", season: "fall" },
   { id: "W Soccer", label: "W Soccer", shortLabel: "W Soc", season: "fall" },

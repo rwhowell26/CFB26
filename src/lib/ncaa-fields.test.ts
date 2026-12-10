@@ -13,6 +13,7 @@ import { titleCell } from "./ncaa-championships";
 
 test("next postseason date prefers Reed's date, then the spreadsheet, then the seeded start", () => {
   assert.equal(nextPostseasonDate("Football", "2026-27"), NCAA_NEXT_POSTSEASON.Football["2026-27"]);
+  assert.equal(nextPostseasonDate("FCS Football", "2026-27"), "2027-01-11");
   assert.equal(nextPostseasonDate("M Soccer", "2026-27"), "2026-12-14");
   assert.equal(nextPostseasonDate("Basketball", "2026-27"), "2027-03-16");
   const dated = setFieldDate({}, "Basketball", "2026-27", "2027-03-18");
@@ -21,7 +22,8 @@ test("next postseason date prefers Reed's date, then the spreadsheet, then the s
 
 test("every seeded 2026-27 sport has a next postseason date", () => {
   const sports = Object.keys(NCAA_NEXT_POSTSEASON);
-  assert.ok(sports.length >= 39);
+  assert.ok(sports.length >= 40);
+  assert.ok(sports.includes("FCS Football"));
   for (const sport of sports) {
     assert.match(NCAA_NEXT_POSTSEASON[sport]?.["2026-27"] ?? "", /^\d{4}-\d{2}-\d{2}$/);
   }

@@ -24,10 +24,11 @@ import {
   titleLeaders,
   totalTitles,
 } from "./ncaa-championships";
-import { schoolByName } from "./ncaa-schools";
+import { NCAA_SCHOOLS, schoolByName, searchSchools } from "./ncaa-schools";
 
-test("National sheet has 39 sports and 16 decades", () => {
-  assert.equal(NCAA_SPORTS.length, 39);
+test("National sheet has 40 sports and 16 decades", () => {
+  assert.equal(NCAA_SPORTS.length, 40);
+  assert.equal(NCAA_SPORTS[1]?.id, "FCS Football");
   assert.equal(NCAA_DECADES.length, 16);
   assert.equal(NCAA_DECADES[0].label, "2020s");
   assert.equal(NCAA_DECADES.at(-1)?.label, "1870s");
@@ -138,6 +139,7 @@ test("old decades hide sports that did not exist yet", () => {
   const sports = sportsForDecade(founding);
   assert.deepEqual(sports.map((sport) => sport.id), ["Football"]);
   assert.equal(sportHasDataInDecade("Basketball", founding), false);
+  assert.equal(sportHasDataInDecade("FCS Football", founding), false);
 });
 
 test("years form one chronological timeline across every decade", () => {
@@ -173,6 +175,7 @@ test("December 2026 is academic year 2026-27", () => {
   const latest = latestChampions(new Date("2026-12-05T20:00:00Z"));
   assert.ok(latest.some((item) => item.sport.id === "M Cross Country"));
   assert.ok(latest.some((item) => item.sport.id === "M Soccer" && item.cell.kind === "upcoming"));
+  assert.ok(latest.some((item) => item.sport.id === "FCS Football" && item.cell.kind === "upcoming"));
   assert.ok(!latest.some((item) => item.sport.id === "Basketball"));
 });
 
@@ -196,15 +199,17 @@ test("selecting a sport ranks all-time titles for that sport only", () => {
   assert.ok(basketball.every((row) => row.titles <= (basketball[0]?.titles ?? 0)));
 });
 
-test("every-sport view lists all 39 sports; selecting a sport does not hide others", () => {
+test("every-sport view lists all 40 sports; selecting a sport does not hide others", () => {
   const every = sportsForView(NCAA_YEARS, "fall", null, { everySport: true });
   assert.equal(every.length, NCAA_SPORTS.length);
   assert.ok(every.some((sport) => sport.id === "Basketball"));
+  assert.ok(every.some((sport) => sport.id === "FCS Football"));
 
   const currentView = sportsForView(NCAA_YEARS, "all");
   assert.ok(currentView.length > 1);
   assert.ok(currentView.some((sport) => sport.id === "Football"));
   assert.ok(currentView.some((sport) => sport.id === "Basketball"));
+  assert.ok(currentView.some((sport) => sport.id === "FCS Football"));
   assert.deepEqual(
     sportsForView(NCAA_YEARS, "all", null, { everySport: false }).map((sport) => sport.id),
     currentView.map((sport) => sport.id),
@@ -213,4 +218,52 @@ test("every-sport view lists all 39 sports; selecting a sport does not hide othe
   const fall = sportsForView(NCAA_YEARS, "fall");
   assert.ok(fall.every((sport) => sport.season === "fall"));
   assert.ok(fall.length < NCAA_SPORTS.length);
+  assert.ok(fall.some((sport) => sport.id === "FCS Football"));
+});
+
+test("FCS football is its own championship with NCAA.com history", () => {
+  const montana = titleCell("FCS Football", "2025-26");
+  assert.equal(montana.kind, "champions");
+  if (montana.kind === "champions") {
+    assert.deepEqual(montana.names, ["Montana State"]);
+    assert.equal(montana.schools[0]?.id, "147");
+  }
+  const first = titleCell("FCS Football", "1978-79");
+  assert.equal(first.kind, "champions");
+  if (first.kind === "champions") {
+    assert.deepEqual(first.names, ["Florida A&M"]);
+    assert.equal(first.schools[0]?.id, "50");
+  }
+  const app = titleCell("FCS Football", "2005-06");
+  assert.equal(app.kind, "champions");
+  if (app.kind === "champions") {
+    assert.equal(app.schools[0]?.id, "2026");
+  }
+  const ulm = titleCell("FCS Football", "1987-88");
+  assert.equal(ulm.kind, "champions");
+  if (ulm.kind === "champions") {
+    assert.equal(ulm.schools[0]?.id, "2433");
+  }
+  const upcoming = titleCell("FCS Football", "2026-27");
+  assert.equal(upcoming.kind, "upcoming");
+  if (upcoming.kind === "upcoming") assert.equal(upcoming.date, "2027-01-11");
+
+  const leaders = titleLeaders(null, null, null, "FCS Football");
+  assert.equal(leaders[0]?.name, "North Dakota State");
+  assert.equal(leaders[0]?.titles, 10);
+  assert.equal(leaders.find((row) => row.name === "Georgia Southern")?.titles, 6);
+  assert.equal(schoolTitleCount("2449", null, "FCS Football"), 10);
+  assert.equal(totalTitles(null, "FCS Football"), 48);
+});
+
+test("championships picker pool includes every CBB D1 school", () => {
+  assert.ok(NCAA_SCHOOLS.length >= 360);
+  assert.equal(schoolByName("Gonzaga")?.id, "2250");
+  assert.equal(schoolByName("VCU")?.id, "2670");
+  assert.equal(schoolByName("Grand Canyon")?.id, "2253");
+  assert.equal(schoolByName("North Dakota State")?.id, "2449");
+  assert.equal(schoolByName("Appalachian State")?.id, "2026");
+  assert.equal(schoolByName("Connecticut")?.id, "41");
+  assert.ok(searchSchools("gonzaga").some((school) => school.id === "2250"));
+  assert.ok(searchSchools("xavier").some((school) => school.id === "2752"));
 });
