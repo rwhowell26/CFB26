@@ -13,6 +13,7 @@ import {
   formatYearLabel,
   isDecadeStartYear,
   latestChampions,
+  mosaicGrid,
   schoolCountWithTitles,
   schoolTitleCount,
   splitChampionNames,
@@ -71,6 +72,16 @@ test("split titles keep Texas A&M together", () => {
     assert.deepEqual(cell.names, ["Texas A&M", "USC"]);
     assert.equal(cell.schools.length, 2);
   }
+});
+
+test("mosaic grid packs a field or split title into one cell", () => {
+  assert.deepEqual(mosaicGrid(0), { cols: 1, rows: 1 });
+  assert.deepEqual(mosaicGrid(1), { cols: 1, rows: 1 });
+  assert.deepEqual(mosaicGrid(2), { cols: 2, rows: 1 });
+  assert.deepEqual(mosaicGrid(4), { cols: 2, rows: 2 });
+  assert.deepEqual(mosaicGrid(6), { cols: 3, rows: 2 });
+  assert.deepEqual(mosaicGrid(8), { cols: 4, rows: 2 });
+  assert.deepEqual(mosaicGrid(16), { cols: 6, rows: 3 });
 });
 
 test("Stanford leads the all-time count from the National grid", () => {
