@@ -196,13 +196,19 @@ test("selecting a sport ranks all-time titles for that sport only", () => {
   assert.ok(basketball.every((row) => row.titles <= (basketball[0]?.titles ?? 0)));
 });
 
-test("every-sport view lists all 39 sports; current view can isolate one", () => {
+test("every-sport view lists all 39 sports; selecting a sport does not hide others", () => {
   const every = sportsForView(NCAA_YEARS, "fall", null, { everySport: true });
   assert.equal(every.length, NCAA_SPORTS.length);
   assert.ok(every.some((sport) => sport.id === "Basketball"));
 
-  const footballOnly = sportsForView(NCAA_YEARS, "all", null, { selectedSportId: "Football" });
-  assert.deepEqual(footballOnly.map((sport) => sport.id), ["Football"]);
+  const currentView = sportsForView(NCAA_YEARS, "all");
+  assert.ok(currentView.length > 1);
+  assert.ok(currentView.some((sport) => sport.id === "Football"));
+  assert.ok(currentView.some((sport) => sport.id === "Basketball"));
+  assert.deepEqual(
+    sportsForView(NCAA_YEARS, "all", null, { everySport: false }).map((sport) => sport.id),
+    currentView.map((sport) => sport.id),
+  );
 
   const fall = sportsForView(NCAA_YEARS, "fall");
   assert.ok(fall.every((sport) => sport.season === "fall"));

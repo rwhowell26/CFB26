@@ -479,12 +479,8 @@ export function sportsForView(
   years: readonly string[],
   season: NcaaSeason | "all" = "all",
   overrides?: NcaaTitleOverrides | null,
-  options?: { everySport?: boolean; selectedSportId?: string | null },
+  options?: { everySport?: boolean },
 ): NcaaSport[] {
   if (options?.everySport) return [...NCAA_SPORTS];
-  if (options?.selectedSportId) {
-    const sport = sportById(options.selectedSportId);
-    return sport ? [sport] : [];
-  }
   return sportsForYears(years, season, overrides);
 }
