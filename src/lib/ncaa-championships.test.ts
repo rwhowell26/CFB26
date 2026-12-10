@@ -18,6 +18,7 @@ import {
   splitChampionNames,
   sportHasDataInDecade,
   sportsForDecade,
+  sportsForView,
   sportsForYears,
   titleCell,
   titleLeaders,
@@ -171,5 +172,39 @@ test("December 2026 is academic year 2026-27", () => {
   assert.equal(currentAcademicYear(new Date("2026-12-05T20:00:00Z")), "2026-27");
   const latest = latestChampions(new Date("2026-12-05T20:00:00Z"));
   assert.ok(latest.some((item) => item.sport.id === "M Cross Country"));
-  assert.ok(latest.some((item) => item.cell.kind === "upcoming"));
+  assert.ok(latest.some((item) => item.sport.id === "M Soccer" && item.cell.kind === "upcoming"));
+  assert.ok(!latest.some((item) => item.sport.id === "Basketball"));
+});
+
+test("selecting a sport ranks all-time titles for that sport only", () => {
+  const football = titleLeaders(null, null, null, "Football");
+  const overall = titleLeaders(null, 1);
+  assert.ok(football.length > 20);
+  assert.ok(football[0]?.titles && football[0].titles < (overall[0]?.titles ?? 0));
+  assert.equal(football[0]?.rank, 1);
+  const yale = football.find((row) => row.name === "Yale");
+  const alabama = football.find((row) => row.name === "Alabama");
+  assert.ok(yale && yale.titles >= 18 && yale.rank >= 1);
+  assert.ok(alabama && alabama.titles >= 13 && alabama.rank >= 1);
+  assert.equal(schoolTitleCount(yale.school.id, null, "Football"), yale.titles);
+  assert.equal(schoolCountWithTitles(null, "Football"), football.length);
+  assert.equal(totalTitles(null, "Football"), football.reduce((sum, row) => sum + row.titles, 0));
+
+  const basketball = titleLeaders(null, 5, null, "Basketball");
+  assert.equal(basketball[0]?.name, "UCLA");
+  assert.ok((basketball[0]?.titles ?? 0) >= 11);
+  assert.ok(basketball.every((row) => row.titles <= (basketball[0]?.titles ?? 0)));
+});
+
+test("every-sport view lists all 39 sports; current view can isolate one", () => {
+  const every = sportsForView(NCAA_YEARS, "fall", null, { everySport: true });
+  assert.equal(every.length, NCAA_SPORTS.length);
+  assert.ok(every.some((sport) => sport.id === "Basketball"));
+
+  const footballOnly = sportsForView(NCAA_YEARS, "all", null, { selectedSportId: "Football" });
+  assert.deepEqual(footballOnly.map((sport) => sport.id), ["Football"]);
+
+  const fall = sportsForView(NCAA_YEARS, "fall");
+  assert.ok(fall.every((sport) => sport.season === "fall"));
+  assert.ok(fall.length < NCAA_SPORTS.length);
 });

@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type RefObject,
 } from "react";
 import { NcaaSchoolPicker, type NcaaPickerTarget } from "@/components/NcaaSchoolPicker";
@@ -27,22 +28,52 @@ import {
   isFutureAcademicYear,
   isTitleOverridden,
   latestChampions,
+  nextPostseasonDate,
   schoolCountWithTitles,
   schoolTitleCount,
+  sportById,
   sportsBySeason,
-  sportsForYears,
+  sportsForView,
   titleCell,
   titleLeaders,
   totalTitles,
+  type NcaaFieldOverrides,
   type NcaaSeason,
   type NcaaSport,
   type NcaaTitleCell,
   type NcaaTitleLeader,
   type NcaaTitleOverrides,
 } from "@/lib/ncaa-championships";
+import { fieldSlot } from "@/lib/ncaa-fields";
 import { useNcaaNational } from "@/lib/ncaa-national-storage";
 import { schoolById, schoolByName, type NcaaSchool } from "@/lib/ncaa-schools";
 import { teamFillColors } from "@/lib/team-colors";
+
+function championNames(
+  sportId: string,
+  year: string,
+  overrides: NcaaTitleOverrides,
+  fields: NcaaFieldOverrides,
+): string[] {
+  const cell = titleCell(sportId, year, overrides, fields);
+  return cell.kind === "champions" ? cell.names : [];
+}
+
+function FieldLogos({
+  schools,
+}: {
+  schools: NcaaSchool[];
+}) {
+  const count = Math.max(schools.length, 1);
+  const cols = Math.ceil(Math.sqrt(count));
+  return (
+    <span className="ncaa-field-logos" style={{ "--ncaa-field-cols": String(cols) } as CSSProperties}>
+      {schools.map((school) => (
+        <TeamLogo key={school.id} team={school} fallback={school.abbreviation} />
+      ))}
+    </span>
+  );
+}
 
 function LatestCell({
   cell,
@@ -53,6 +84,14 @@ function LatestCell({
 }) {
   if (cell.kind === "upcoming") {
     return <span className="ncaa-latest-soon">{formatUpcomingDate(cell.date)}</span>;
+  }
+  if (cell.kind === "field") {
+    return (
+      <>
+        {cell.date ? <span className="ncaa-latest-soon">{formatUpcomingDate(cell.date)}</span> : null}
+        <FieldLogos schools={cell.schools} />
+      </>
+    );
   }
   if (cell.kind !== "champions") return null;
   return (
@@ -132,13 +171,26 @@ const TitleCellView = memo(function TitleCellView({
   const decadeStart = isDecadeStartYear(year);
   const slotClass = `ncaa-cell${current ? " is-current" : ""}${overridden ? " is-overridden" : ""}${decadeStart ? " is-decade-start" : ""}`;
 
+  if (cell.kind === "field") {
+    return (
+      <button
+        type="button"
+        className={`${slotClass} is-field is-slot`}
+        onClick={open}
+        aria-label={`${sport.label} field for ${formatYearLabel(year)}, ${cell.names.length} remaining${cell.date ? `, next ${formatUpcomingDate(cell.date)}` : ""}`}
+      >
+        {cell.date ? <span className="ncaa-upcoming-date">{formatUpcomingDate(cell.date)}</span> : null}
+        <FieldLogos schools={cell.schools} />
+      </button>
+    );
+  }
   if (cell.kind === "upcoming") {
     return (
       <button
         type="button"
         className={`${slotClass} is-upcoming is-slot`}
         onClick={open}
-        aria-label={`Add ${sport.label} champion for ${formatYearLabel(year)}. Final ${formatUpcomingDate(cell.date)}`}
+        aria-label={`Add ${sport.label} champion for ${formatYearLabel(year)}. Next ${formatUpcomingDate(cell.date)}`}
       >
         <span className="ncaa-upcoming-date">{formatUpcomingDate(cell.date)}</span>
         <span className="ncaa-upcoming-label">Add</span>
@@ -181,24 +233,35 @@ const TitleCellView = memo(function TitleCellView({
 
 const YearChart = memo(function YearChart({
   season,
+  selectedSportId,
+  everySport,
   focusedId,
   overrides,
+  fields,
   scrollRef,
   ready,
   onEdit,
+  onSelectSport,
   onScroll,
   onShiftYear,
 }: {
   season: NcaaSeason | "all";
+  selectedSportId: string | null;
+  everySport: boolean;
   focusedId: string | null;
   overrides: NcaaTitleOverrides;
+  fields: NcaaFieldOverrides;
   scrollRef: RefObject<HTMLDivElement | null>;
   ready: boolean;
   onEdit: (sport: NcaaSport, year: string) => void;
+  onSelectSport: (sportId: string) => void;
   onScroll: () => void;
   onShiftYear: (delta: number) => void;
 }) {
-  const sports = sportsForYears(NCAA_YEARS, season, overrides);
+  const sports = sportsForView(NCAA_YEARS, season, overrides, {
+    everySport,
+    selectedSportId: everySport ? null : selectedSportId,
+  });
   const groups = sportsBySeason(sports);
   const columns = `var(--ncaa-sport-col, 9.6rem) repeat(${NCAA_YEARS.length}, var(--ncaa-year-col, 6.2rem))`;
 
@@ -265,9 +328,12 @@ const YearChart = memo(function YearChart({
               <SportRow
                 key={sport.id}
                 sport={sport}
+                selected={selectedSportId === sport.id}
                 focusedId={focusedId}
                 overrides={overrides}
+                fields={fields}
                 onEdit={onEdit}
+                onSelectSport={onSelectSport}
               />
             ))}
           </div>
@@ -279,24 +345,40 @@ const YearChart = memo(function YearChart({
 
 const SportRow = memo(function SportRow({
   sport,
+  selected,
   focusedId,
   overrides,
+  fields,
   onEdit,
+  onSelectSport,
 }: {
   sport: NcaaSport;
+  selected: boolean;
   focusedId: string | null;
   overrides: NcaaTitleOverrides;
+  fields: NcaaFieldOverrides;
   onEdit: (sport: NcaaSport, year: string) => void;
+  onSelectSport: (sportId: string) => void;
 }) {
+  const currentYear = currentAcademicYear();
+  const currentCell = titleCell(sport.id, currentYear, overrides, fields);
+  const nextDate =
+    currentCell.kind === "champions" ? undefined : nextPostseasonDate(sport.id, currentYear, fields);
   return (
     <>
-      <div className="ncaa-sport-label">
+      <button
+        type="button"
+        className={`ncaa-sport-label${selected ? " is-selected" : ""}`}
+        aria-pressed={selected}
+        onClick={() => onSelectSport(sport.id)}
+      >
         <span>{sport.label}</span>
-      </div>
+        {nextDate ? <span className="ncaa-sport-next">{formatUpcomingDate(nextDate)}</span> : null}
+      </button>
       {NCAA_YEARS.map((year) => (
         <TitleCellView
           key={`${sport.id}-${year}`}
-          cell={titleCell(sport.id, year, overrides)}
+          cell={titleCell(sport.id, year, overrides, fields)}
           year={year}
           sport={sport}
           focusedId={focusedId}
@@ -320,7 +402,7 @@ function LeaderRows({
   onSelect: (school: NcaaSchool) => void;
 }) {
   return (
-    <ol className="ncaa-leader-list">
+    <ol className={`ncaa-leader-list${ranked ? " is-ranked" : ""}`}>
       {rows.map((row) => (
         <li key={row.school.id}>
           <button
@@ -409,12 +491,24 @@ function syncDecadeChip(id: string) {
 }
 
 export function NcaaNationalTab() {
-  const { overrides, setChampion, restoreChampion } = useNcaaNational();
+  const {
+    overrides,
+    fields,
+    setChampion,
+    restoreChampion,
+    addContender,
+    eliminateContender,
+    restoreContender,
+    setNextGame,
+    clearContenders,
+  } = useNcaaNational();
   const [decadeId, setDecadeId] = useState(NCAA_CURRENT_DECADE_ID);
   const [visibleYear, setVisibleYear] = useState(
     () => decadeById(NCAA_CURRENT_DECADE_ID).years[0] ?? NCAA_YEARS.at(-1) ?? "",
   );
   const [season, setSeason] = useState<NcaaSeason | "all">("all");
+  const [selectedSportId, setSelectedSportId] = useState<string | null>(null);
+  const [everySport, setEverySport] = useState(false);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [picker, setPicker] = useState<NcaaPickerTarget | null>(null);
   const [allTimeOpen, setAllTimeOpen] = useState(false);
@@ -423,13 +517,20 @@ export function NcaaNationalTab() {
   const didInit = useRef(false);
   const [chartReady, setChartReady] = useState(false);
   const decade = decadeById(decadeId);
-  const allTime = useMemo(() => titleLeaders(null, null, overrides), [overrides]);
-  const decadeLeaders = useMemo(() => titleLeaders(decade, 8, overrides), [decade, overrides]);
-  const latest = useMemo(() => latestChampions(new Date(), overrides), [overrides]);
+  const selectedSport = sportById(selectedSportId ?? "");
+  const allTime = useMemo(
+    () => titleLeaders(null, null, overrides, selectedSportId),
+    [overrides, selectedSportId],
+  );
+  const decadeLeaders = useMemo(
+    () => titleLeaders(decade, 8, overrides, selectedSportId),
+    [decade, overrides, selectedSportId],
+  );
+  const latest = useMemo(() => latestChampions(new Date(), overrides, fields), [overrides, fields]);
   const focusedSchool = schoolById(focusedId);
-  const focusedCount = focusedId ? schoolTitleCount(focusedId, overrides) : 0;
-  const crowns = totalTitles(overrides);
-  const schoolCount = schoolCountWithTitles(overrides);
+  const focusedCount = focusedId ? schoolTitleCount(focusedId, overrides, selectedSportId) : 0;
+  const crowns = totalTitles(overrides, selectedSportId);
+  const schoolCount = schoolCountWithTitles(overrides, selectedSportId);
   const yearIndex = NCAA_YEARS.indexOf(visibleYear);
   const visibleYearRef = useRef(visibleYear);
   visibleYearRef.current = visibleYear;
@@ -487,18 +588,31 @@ export function NcaaNationalTab() {
     syncDecadeChip(decadeId);
   }, [decadeId]);
 
+  useLayoutEffect(() => {
+    if (!chartReady) return;
+    const year = visibleYearRef.current;
+    if (!year) return;
+    scrollChartToYear(scrollRef.current, year, "auto");
+    measureVisibleYear();
+  }, [selectedSportId, everySport, season, chartReady, measureVisibleYear]);
+
   const selectSchool = (school: NcaaSchool) => {
     setFocusedId((current) => (current === school.id ? null : school.id));
   };
 
+  const selectSport = useCallback((sportId: string) => {
+    setSelectedSportId((current) => (current === sportId ? null : sportId));
+  }, []);
+
   const openEditor = useCallback((sport: NcaaSport, year: string) => {
-    const cell = titleCell(sport.id, year, overrides);
+    const cell = titleCell(sport.id, year, overrides, fields);
     setPicker({
       sport,
       year,
       currentNames: cell.kind === "champions" ? cell.names : [],
     });
-  }, [overrides]);
+    setSelectedSportId(sport.id);
+  }, [fields, overrides]);
 
   const jumpToYear = useCallback((year: string, behavior?: ScrollBehavior) => {
     const from = NCAA_YEARS.indexOf(visibleYearRef.current);
@@ -550,7 +664,13 @@ export function NcaaNationalTab() {
           <ul className="ncaa-latest-list">
             {latest.map((item) => (
               <li key={item.sport.id}>
-                <span className="ncaa-latest-sport">{item.sport.shortLabel}</span>
+                <button
+                  type="button"
+                  className={`ncaa-latest-sport${selectedSportId === item.sport.id ? " is-selected" : ""}`}
+                  onClick={() => selectSport(item.sport.id)}
+                >
+                  {item.sport.shortLabel}
+                </button>
                 <LatestCell cell={item.cell} onSelect={selectSchool} />
               </li>
             ))}
@@ -610,28 +730,48 @@ export function NcaaNationalTab() {
               {item.label}
             </button>
           ))}
+          <button
+            type="button"
+            className={everySport ? "active" : ""}
+            onClick={() => setEverySport((current) => !current)}
+          >
+            {everySport ? "Current view" : "Every sport"}
+          </button>
           <button type="button" className="ncaa-alltime-btn" onClick={() => setAllTimeOpen(true)}>
             All-time list
           </button>
         </div>
       </div>
 
-      <p className={`ncaa-focus${focusedSchool ? "" : " is-empty"}`}>
+      <p className={`ncaa-focus${focusedSchool || selectedSport ? "" : " is-empty"}`}>
         {focusedSchool ? (
           <>
             Highlighting {focusedSchool.name}
-            {focusedCount ? ` · ${focusedCount} National titles` : ""}
+            {focusedCount
+              ? ` · ${focusedCount} ${selectedSport ? `${selectedSport.label} titles` : "National titles"}`
+              : ""}
+            {selectedSport ? ` · ${selectedSport.label} all-time` : ""}
           </>
+        ) : selectedSport ? (
+          <span>
+            {selectedSport.label} all-time ranks on the right.
+            {nextPostseasonDate(selectedSport.id, currentAcademicYear(), fields)
+              ? ` Next postseason game ${formatUpcomingDate(nextPostseasonDate(selectedSport.id, currentAcademicYear(), fields) ?? "")}.`
+              : ""}
+          </span>
         ) : (
           <span>
-            Scroll year by year, or jump by decade. Click a year to add or change a champion.
+            Scroll year by year, or jump by decade. Click a sport for its all-time list, or a year to add the field.
           </span>
         )}
         <button
           type="button"
           className="ghost-btn"
-          onClick={() => setFocusedId(null)}
-          disabled={!focusedSchool}
+          onClick={() => {
+            setFocusedId(null);
+            setSelectedSportId(null);
+          }}
+          disabled={!focusedSchool && !selectedSport}
         >
           Clear
         </button>
@@ -648,28 +788,29 @@ export function NcaaNationalTab() {
           </header>
           <YearChart
             season={season}
+            selectedSportId={selectedSportId}
+            everySport={everySport}
             focusedId={focusedId}
             overrides={overrides}
+            fields={fields}
             scrollRef={scrollRef}
             ready={chartReady}
             onEdit={openEditor}
+            onSelectSport={selectSport}
             onScroll={readVisibleYear}
             onShiftYear={shiftYear}
           />
         </section>
         <aside className="ncaa-leaders" aria-label="Title leaders">
-          <section>
-            <h2>{decade.label} leaders</h2>
-            <LeaderRows rows={decadeLeaders} focusedId={focusedId} onSelect={selectSchool} />
-          </section>
           <section id="ncaa-all-time">
             <div className="ncaa-alltime-head">
-              <h2>All-time</h2>
+              <h2>{selectedSport ? `${selectedSport.label} all-time` : "All-time"}</h2>
               <button type="button" className="ghost-btn" onClick={() => setAllTimeOpen(true)}>
                 Full list
               </button>
             </div>
             <p className="ncaa-alltime-meta">
+              {selectedSport ? `${selectedSport.label} ranks · ` : ""}
               {schoolCount} schools · {crowns.toLocaleString()} titles
             </p>
             <AllTimePanel
@@ -679,6 +820,18 @@ export function NcaaNationalTab() {
               onQuery={setAllTimeQuery}
               onSelect={selectSchool}
               compact
+            />
+          </section>
+          <section>
+            <h2>
+              {decade.label}
+              {selectedSport ? ` ${selectedSport.shortLabel}` : ""} leaders
+            </h2>
+            <LeaderRows
+              rows={decadeLeaders}
+              focusedId={focusedId}
+              ranked={Boolean(selectedSport)}
+              onSelect={selectSchool}
             />
           </section>
         </aside>
@@ -695,10 +848,11 @@ export function NcaaNationalTab() {
           >
             <header className="modal-header">
               <div>
-                <p className="eyebrow">National titles</p>
-                <h2 id="ncaa-alltime-title">All-time list</h2>
+                <p className="eyebrow">{selectedSport ? selectedSport.label : "National titles"}</p>
+                <h2 id="ncaa-alltime-title">{selectedSport ? `${selectedSport.label} all-time` : "All-time list"}</h2>
                 <p>
-                  {schoolCount} schools · {crowns.toLocaleString()} crowns from the year-by-year board
+                  {schoolCount} schools · {crowns.toLocaleString()}{" "}
+                  {selectedSport ? `${selectedSport.label} titles` : "crowns from the year-by-year board"}
                 </p>
               </div>
               <button type="button" className="ghost-btn" onClick={() => setAllTimeOpen(false)}>
@@ -721,7 +875,11 @@ export function NcaaNationalTab() {
 
       {picker ? (
         <NcaaSchoolPicker
-          target={picker}
+          target={{
+            ...picker,
+            currentNames: championNames(picker.sport.id, picker.year, overrides, fields),
+          }}
+          field={fieldSlot(picker.sport.id, picker.year, fields)}
           onPick={(name) => {
             setChampion(picker.sport.id, picker.year, name);
             const school = schoolByName(name);
@@ -730,12 +888,15 @@ export function NcaaNationalTab() {
           }}
           onClear={() => {
             setChampion(picker.sport.id, picker.year, "");
-            setPicker(null);
           }}
           onRestore={() => {
             restoreChampion(picker.sport.id, picker.year);
-            setPicker(null);
           }}
+          onAddTeam={(name) => addContender(picker.sport.id, picker.year, name)}
+          onEliminate={(name) => eliminateContender(picker.sport.id, picker.year, name)}
+          onRestoreTeam={(name) => restoreContender(picker.sport.id, picker.year, name)}
+          onSetDate={(nextDate) => setNextGame(picker.sport.id, picker.year, nextDate)}
+          onClearField={() => clearContenders(picker.sport.id, picker.year)}
           onClose={() => setPicker(null)}
         />
       ) : null}

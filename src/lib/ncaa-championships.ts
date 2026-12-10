@@ -1,5 +1,25 @@
+import {
+  fieldSlot,
+  nextPostseasonDate,
+  schoolsForField,
+  type NcaaFieldOverrides,
+} from "./ncaa-fields";
 import { NCAA_NATIONAL_DATA } from "./ncaa-national-data";
 import { schoolByName, type NcaaSchool } from "./ncaa-schools";
+
+export type { NcaaFieldOverrides, NcaaFieldSlot } from "./ncaa-fields";
+export {
+  NCAA_NEXT_POSTSEASON,
+  addFieldTeam,
+  clearField,
+  eliminateFieldTeam,
+  emptyFieldSlot,
+  fieldSlot,
+  nextPostseasonDate,
+  restoreFieldTeam,
+  sanitizeFieldOverrides,
+  setFieldDate,
+} from "./ncaa-fields";
 
 export type NcaaSeason = "fall" | "winter" | "spring";
 export type NcaaPageId = "national" | "big3" | "acc" | "sec" | "eggbowl";
@@ -20,7 +40,8 @@ export type NcaaDecade = {
 export type NcaaTitleCell =
   | { kind: "empty" }
   | { kind: "champions"; names: string[]; schools: NcaaSchool[] }
-  | { kind: "upcoming"; date: string };
+  | { kind: "upcoming"; date: string }
+  | { kind: "field"; names: string[]; schools: NcaaSchool[]; date?: string };
 
 export type NcaaTitleLeader = {
   school: NcaaSchool;
@@ -274,14 +295,24 @@ export function titleCell(
   sportId: string,
   year: string,
   overrides?: NcaaTitleOverrides | null,
+  fields?: NcaaFieldOverrides | null,
 ): NcaaTitleCell {
   const raw = resolvedChampionRaw(sportId, year, overrides);
   if (raw) {
     const names = splitChampionNames(raw);
     return { kind: "champions", names, schools: schoolsForNames(names) };
   }
-  const upcoming = NCAA_NATIONAL_DATA.upcoming[sportId]?.[year];
-  if (upcoming) return { kind: "upcoming", date: upcoming };
+  const date = nextPostseasonDate(sportId, year, fields);
+  const slot = fieldSlot(sportId, year, fields);
+  if (slot.remaining.length > 0) {
+    return {
+      kind: "field",
+      names: slot.remaining,
+      schools: schoolsForField(slot.remaining),
+      date,
+    };
+  }
+  if (date) return { kind: "upcoming", date };
   return { kind: "empty" };
 }
 
@@ -330,10 +361,13 @@ export function sportsBySeason(sports: readonly NcaaSport[]): { season: NcaaSeas
 function countTitles(
   years: Iterable<string> | null,
   overrides?: NcaaTitleOverrides | null,
+  sportId?: string | null,
 ): Map<string, { name: string; school: NcaaSchool | null; titles: number }> {
   const counts = new Map<string, { name: string; school: NcaaSchool | null; titles: number }>();
   const yearSet = years ? new Set(years) : null;
-  for (const byYear of Object.values(resolvedTitles(overrides))) {
+  const titles = resolvedTitles(overrides);
+  const sports = sportId ? [[sportId, titles[sportId] ?? {}] as const] : Object.entries(titles);
+  for (const [, byYear] of sports) {
     for (const [year, raw] of Object.entries(byYear)) {
       if (yearSet && !yearSet.has(year)) continue;
       for (const name of splitChampionNames(raw)) {
@@ -362,8 +396,9 @@ export function titleLeaders(
   decade?: NcaaDecade | null,
   limit: number | null = 12,
   overrides?: NcaaTitleOverrides | null,
+  sportId?: string | null,
 ): NcaaTitleLeader[] {
-  const counts = countTitles(decade ? decade.years : null, overrides);
+  const counts = countTitles(decade ? decade.years : null, overrides, sportId);
   const rows = [...counts.values()]
     .sort((left, right) => right.titles - left.titles || left.name.localeCompare(right.name))
     .map((row) => ({
@@ -378,8 +413,9 @@ export function titleLeaders(
 export function schoolTitleCount(
   schoolId: string,
   overrides?: NcaaTitleOverrides | null,
+  sportId?: string | null,
 ): number {
-  return countTitles(null, overrides).get(schoolId)?.titles ?? 0;
+  return countTitles(null, overrides, sportId).get(schoolId)?.titles ?? 0;
 }
 
 export type NcaaLatestItem = {
@@ -391,12 +427,18 @@ export type NcaaLatestItem = {
 export function latestChampions(
   now = new Date(),
   overrides?: NcaaTitleOverrides | null,
+  fields?: NcaaFieldOverrides | null,
 ): NcaaLatestItem[] {
   const current = currentAcademicYear(now);
   const items: NcaaLatestItem[] = [];
   for (const sport of NCAA_SPORTS) {
-    const cell = titleCell(sport.id, current, overrides);
+    const cell = titleCell(sport.id, current, overrides, fields);
     if (cell.kind === "empty") continue;
+    if (cell.kind === "upcoming") {
+      const date = new Date(`${cell.date}T12:00:00`);
+      const diff = (date.getTime() - now.getTime()) / 86_400_000;
+      if (diff < -7 || diff > 60) continue;
+    }
     items.push({ sport, year: current, cell });
   }
   return items;
@@ -411,9 +453,14 @@ export function formatUpcomingDate(iso: string): string {
   }).format(date);
 }
 
-export function totalTitles(overrides?: NcaaTitleOverrides | null): number {
+export function totalTitles(
+  overrides?: NcaaTitleOverrides | null,
+  sportId?: string | null,
+): number {
   let total = 0;
-  for (const byYear of Object.values(resolvedTitles(overrides))) {
+  const titles = resolvedTitles(overrides);
+  const values = sportId ? [titles[sportId] ?? {}] : Object.values(titles);
+  for (const byYear of values) {
     for (const raw of Object.values(byYear)) {
       total += splitChampionNames(raw).length;
     }
@@ -421,6 +468,23 @@ export function totalTitles(overrides?: NcaaTitleOverrides | null): number {
   return total;
 }
 
-export function schoolCountWithTitles(overrides?: NcaaTitleOverrides | null): number {
-  return countTitles(null, overrides).size;
+export function schoolCountWithTitles(
+  overrides?: NcaaTitleOverrides | null,
+  sportId?: string | null,
+): number {
+  return countTitles(null, overrides, sportId).size;
+}
+
+export function sportsForView(
+  years: readonly string[],
+  season: NcaaSeason | "all" = "all",
+  overrides?: NcaaTitleOverrides | null,
+  options?: { everySport?: boolean; selectedSportId?: string | null },
+): NcaaSport[] {
+  if (options?.everySport) return [...NCAA_SPORTS];
+  if (options?.selectedSportId) {
+    const sport = sportById(options.selectedSportId);
+    return sport ? [sport] : [];
+  }
+  return sportsForYears(years, season, overrides);
 }
