@@ -260,7 +260,6 @@ const YearChart = memo(function YearChart({
 }) {
   const sports = sportsForView(NCAA_YEARS, season, overrides, {
     everySport,
-    selectedSportId: everySport ? null : selectedSportId,
   });
   const groups = sportsBySeason(sports);
   const columns = `var(--ncaa-sport-col, 9.6rem) repeat(${NCAA_YEARS.length}, var(--ncaa-year-col, 6.2rem))`;
@@ -369,6 +368,7 @@ const SportRow = memo(function SportRow({
       <button
         type="button"
         className={`ncaa-sport-label${selected ? " is-selected" : ""}`}
+        data-ncaa-sport={sport.id}
         aria-pressed={selected}
         onClick={() => onSelectSport(sport.id)}
       >
@@ -594,7 +594,7 @@ export function NcaaNationalTab() {
     if (!year) return;
     scrollChartToYear(scrollRef.current, year, "auto");
     measureVisibleYear();
-  }, [selectedSportId, everySport, season, chartReady, measureVisibleYear]);
+  }, [everySport, season, chartReady, measureVisibleYear]);
 
   const selectSchool = (school: NcaaSchool) => {
     setFocusedId((current) => (current === school.id ? null : school.id));
