@@ -28,6 +28,7 @@ import {
   isFutureAcademicYear,
   isTitleOverridden,
   latestChampions,
+  mosaicGrid,
   nextPostseasonDate,
   schoolCountWithTitles,
   schoolTitleCount,
@@ -59,17 +60,25 @@ function championNames(
   return cell.kind === "champions" ? cell.names : [];
 }
 
+function mosaicStyle(count: number, aspect?: number): CSSProperties {
+  const { cols, rows } = mosaicGrid(count, aspect);
+  return {
+    "--ncaa-mosaic-cols": String(cols),
+    "--ncaa-mosaic-rows": String(rows),
+  } as CSSProperties;
+}
+
 function FieldLogos({
   schools,
 }: {
   schools: NcaaSchool[];
 }) {
-  const count = Math.max(schools.length, 1);
-  const cols = Math.ceil(Math.sqrt(count));
   return (
-    <span className="ncaa-field-logos" style={{ "--ncaa-field-cols": String(cols) } as CSSProperties}>
+    <span className="ncaa-field-logos" style={mosaicStyle(schools.length)}>
       {schools.map((school) => (
-        <TeamLogo key={school.id} team={school} fallback={school.abbreviation} />
+        <span key={school.id} className="ncaa-field-logo-slot">
+          <TeamLogo team={school} fallback={school.abbreviation} />
+        </span>
       ))}
     </span>
   );
@@ -213,7 +222,10 @@ const TitleCellView = memo(function TitleCellView({
 
   const split = cell.names.length > 1;
   return (
-    <div className={`${slotClass} is-filled${split ? " is-split" : ""}`}>
+    <div
+      className={`${slotClass} is-filled${split ? " is-split" : ""}`}
+      style={split ? mosaicStyle(cell.names.length, 1.42) : undefined}
+    >
       {cell.names.map((name, index) => {
         const school = cell.schools[index] ?? null;
         return (

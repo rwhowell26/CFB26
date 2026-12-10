@@ -192,6 +192,30 @@ export function splitChampionNames(value: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Pack a field or split title so the square logo in each slot is as large as
+ * possible. `aspect` is the cell's width / height (year cells are wider than tall).
+ */
+export function mosaicGrid(count: number, aspect = 1.7): { cols: number; rows: number } {
+  const n = Math.max(1, count);
+  let bestCols = 1;
+  let bestRows = n;
+  let bestSize = -1;
+  let bestUnused = n;
+  for (let cols = 1; cols <= n; cols++) {
+    const rows = Math.ceil(n / cols);
+    const size = Math.min(aspect / cols, 1 / rows);
+    const unused = cols * rows - n;
+    if (size > bestSize + 1e-9 || (Math.abs(size - bestSize) <= 1e-9 && unused < bestUnused)) {
+      bestSize = size;
+      bestCols = cols;
+      bestRows = rows;
+      bestUnused = unused;
+    }
+  }
+  return { cols: bestCols, rows: bestRows };
+}
+
 export function compareAcademicYears(left: string, right: string): number {
   const start = (year: string) => Number(year.match(/^(\d{4})/)?.[1] ?? 0);
   return start(left) - start(right);
