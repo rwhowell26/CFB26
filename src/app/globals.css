@@ -5510,6 +5510,7 @@ body:has(.ncaa-mode) .sport-bar {
 }
 
 .ncaa-grid-scroll.is-every .ncaa-grid {
+  --ncaa-cell-h: inherit;
   padding: 0.28rem 0.35rem;
 }
 

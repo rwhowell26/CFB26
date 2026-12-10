@@ -284,6 +284,7 @@ const YearChart = memo(function YearChart({
     if (!everySport || !ready) {
       scroller.classList.remove("is-dense", "is-micro", "is-clipped");
       scroller.style.removeProperty("--ncaa-cell-h");
+      scroller.querySelector<HTMLElement>(".ncaa-grid")?.style.removeProperty("--ncaa-cell-h");
       return;
     }
     const run = () => fitEverySportGrid(scroller, sports.length, groups.length);
@@ -543,6 +544,7 @@ function fitEverySportGrid(
 
   scroller.classList.remove("is-dense", "is-micro");
   scroller.style.setProperty("--ncaa-cell-h", "4.35rem");
+  grid.style.removeProperty("--ncaa-cell-h");
 
   const available = scroller.clientHeight;
   if (available < 80) return;
@@ -568,11 +570,13 @@ function fitEverySportGrid(
   const row = leftover / sportCount;
   if (row >= natural - 0.5) {
     scroller.style.removeProperty("--ncaa-cell-h");
+    grid.style.removeProperty("--ncaa-cell-h");
     scroller.classList.remove("is-clipped");
     return;
   }
   const used = Math.max(10, row);
   scroller.style.setProperty("--ncaa-cell-h", `${used}px`);
+  grid.style.setProperty("--ncaa-cell-h", `${used}px`);
   if (used < 42) scroller.classList.add("is-dense");
   if (used < 26) scroller.classList.add("is-micro");
   const usedHeight =
