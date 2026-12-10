@@ -5494,7 +5494,7 @@ body:has(.ncaa-mode) .sport-bar {
 
 .ncaa-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--ncaa-leader-col, 18rem);
+  grid-template-columns: minmax(0, 1fr) 18rem;
   gap: 0.85rem;
   align-items: stretch;
   min-width: 0;
@@ -6048,20 +6048,12 @@ button.ncaa-cell:hover,
 .ncaa-leaders {
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: 0;
   position: static;
   height: 100%;
   max-height: none;
   min-height: 0;
   overflow: hidden;
-}
-
-.ncaa-leaders.is-alltime-only {
-  gap: 0;
-}
-
-.ncaa-leaders.is-alltime-only .ncaa-decade-section {
-  display: none;
 }
 
 .ncaa-alltime-head {
@@ -6093,13 +6085,10 @@ button.ncaa-cell:hover,
 .ncaa-alltime-section {
   flex: 1 1 auto;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-}
-
-.ncaa-leaders.is-alltime-only .ncaa-alltime-section {
-  height: 100%;
 }
 
 .ncaa-alltime-panel {
@@ -6112,8 +6101,7 @@ button.ncaa-cell:hover,
 .ncaa-alltime-scroll {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: hidden;
-  container-type: size;
+  overflow: auto;
 }
 
 .ncaa-alltime-panel.is-modal {
@@ -6122,12 +6110,6 @@ button.ncaa-cell:hover,
 
 .ncaa-alltime-full {
   max-height: min(64vh, 720px);
-  overflow: auto;
-}
-
-.ncaa-decade-section {
-  flex: 0 1 auto;
-  max-height: 11.5rem;
   overflow: auto;
 }
 
@@ -6415,25 +6397,10 @@ button.ncaa-cell:hover,
   gap: 0.28rem;
 }
 
-.ncaa-alltime-scroll .ncaa-leader-list {
-  height: 100%;
-  gap: 1px 0.4rem;
-  align-content: stretch;
-  grid-template-rows: repeat(var(--ncaa-leader-rows, 12), minmax(0, 1fr));
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-}
-
-.ncaa-alltime-scroll .ncaa-leader-list li {
-  min-width: 0;
-  min-height: 0;
-  overflow: visible;
-}
-
 .ncaa-leader-list button {
   width: 100%;
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto 1.7rem minmax(0, 1fr) auto;
   gap: 0.4rem;
   align-items: center;
   border: 0;
@@ -6442,7 +6409,6 @@ button.ncaa-cell:hover,
   border-radius: 10px;
   cursor: pointer;
   text-align: left;
-  overflow: visible;
 }
 
 .ncaa-leader-list:not(.is-ranked) button {
@@ -6466,7 +6432,6 @@ button.ncaa-cell:hover,
 
 .ncaa-leader-live {
   display: inline-block;
-  flex: none;
   margin-left: 0.35rem;
   padding: 0.05rem 0.32rem;
   border-radius: 999px;
@@ -6484,78 +6449,16 @@ button.ncaa-cell:hover,
 .ncaa-leader-rank {
   font-family: var(--font-display), "Barlow Condensed", sans-serif;
   color: var(--muted);
-  width: auto;
-  min-width: 1.15em;
-  overflow: visible;
-  font-variant-numeric: tabular-nums;
-}
-
-.ncaa-leader-name {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  overflow: visible;
-  font-family: var(--font-display), "Barlow Condensed", sans-serif;
-  font-weight: 650;
-  letter-spacing: 0.01em;
-  line-height: 1.05;
-  white-space: nowrap;
+  width: 1.1rem;
 }
 
 .ncaa-leader-list .team-logo {
   width: 1.55rem;
   height: 1.55rem;
-  flex: none;
 }
 
 .ncaa-leader-list strong {
   font-variant-numeric: tabular-nums;
-  overflow: visible;
-}
-
-.ncaa-alltime-scroll .ncaa-leader-list button {
-  height: 100%;
-  min-height: 0;
-  padding: 0 0.12rem;
-  gap: 0.22rem;
-  border-radius: 4px;
-  font-size: clamp(0.52rem, calc(100cqh / var(--ncaa-leader-rows, 20) * 0.62), 0.92rem);
-}
-
-.ncaa-alltime-scroll .ncaa-leader-list .team-logo {
-  width: min(1.25rem, calc(100cqh / var(--ncaa-leader-rows, 20) * 0.78));
-  height: min(1.25rem, calc(100cqh / var(--ncaa-leader-rows, 20) * 0.78));
-}
-
-.ncaa-alltime-scroll.is-dense .ncaa-leader-list button {
-  gap: 0.12rem;
-  border-radius: 3px;
-}
-
-.ncaa-alltime-scroll.is-micro .ncaa-leader-live {
-  font-size: 0.42rem;
-  padding: 0 0.18rem;
-  margin-left: 0.12rem;
-}
-
-.ncaa-alltime-section .ncaa-alltime-search {
-  margin: 0.08rem 0 0.2rem;
-  padding: 0.22rem 0.45rem;
-  border-radius: 8px;
-}
-
-.ncaa-alltime-section .ncaa-alltime-head h2 {
-  font-size: 1.18rem;
-  margin: 0;
-}
-
-.ncaa-alltime-section .ncaa-alltime-meta {
-  margin: 0 0 0.25rem;
-  font-size: 0.72rem;
-}
-
-.ncaa-leaders .ncaa-alltime-section {
-  padding: 0.55rem 0.6rem 0.45rem;
 }
 
 .ncaa-empty {
