@@ -18,6 +18,7 @@ import {
   mosaicGrid,
   schoolCountWithTitles,
   schoolTitleCount,
+  schoolTitlesBySport,
   splitChampionNames,
   sportHasDataInDecade,
   sportsForDecade,
@@ -304,6 +305,83 @@ test("FCS football is its own championship with NCAA.com history", () => {
   assert.equal(leaders.find((row) => row.name === "Georgia Southern")?.titles, 6);
   assert.equal(schoolTitleCount("2449", null, "FCS Football"), 10);
   assert.equal(totalTitles(null, "FCS Football"), 48);
+});
+
+test("school titles are grouped by sport with years newest first", () => {
+  const stanford = schoolByName("Stanford");
+  assert.ok(stanford);
+  const groups = schoolTitlesBySport(stanford.id);
+  const total = groups.reduce((sum, group) => sum + group.years.length, 0);
+  assert.equal(total, 141);
+  assert.equal(total, schoolTitleCount(stanford.id));
+  assert.ok(groups.length >= 8);
+  assert.ok(groups.every((group) => group.years.length >= 1));
+  for (const group of groups) {
+    for (let index = 1; index < group.years.length; index += 1) {
+      assert.ok(compareAcademicYears(group.years[index - 1] ?? "", group.years[index] ?? "") > 0);
+    }
+  }
+  const sportOrder = groups.map((group) => group.sport.id);
+  const expectedOrder = NCAA_SPORTS.filter((sport) => sportOrder.includes(sport.id)).map((sport) => sport.id);
+  assert.deepEqual(sportOrder, expectedOrder);
+
+  const basketball = groups.find((group) => group.sport.id === "Basketball");
+  assert.ok(basketball);
+  assert.ok(basketball.years.includes("1941-42"));
+
+  const soccer = groups.find((group) => group.sport.id === "M Soccer");
+  assert.ok(soccer);
+  assert.ok(soccer.years.includes("2017-18"));
+  assert.ok(soccer.years.includes("2016-17"));
+  assert.ok(soccer.years.includes("2015-16"));
+  assert.equal(soccer.years[0], "2017-18");
+
+  const alabama = schoolByName("Alabama");
+  assert.ok(alabama);
+  const alabamaGroups = schoolTitlesBySport(alabama.id);
+  const football = alabamaGroups.find((group) => group.sport.id === "Football");
+  assert.ok(football);
+  assert.ok(football.years.includes("2020-21"));
+  assert.ok(football.years.includes("2015-16"));
+  assert.ok(football.years.includes("1925-26"));
+  assert.equal(football.years[0], "2020-21");
+  assert.ok(alabamaGroups.length >= 2);
+
+  assert.deepEqual(schoolTitlesBySport("no-such-school"), []);
+});
+
+test("school title groups follow champion overrides and split titles", () => {
+  const indiana = schoolByName("Indiana");
+  assert.ok(indiana);
+  const before = schoolTitlesBySport(indiana.id);
+  const footballBefore = before.find((group) => group.sport.id === "Football")?.years.length ?? 0;
+  const added = applyTitleOverride({}, "Football", "2026-27", "Indiana");
+  const after = schoolTitlesBySport(indiana.id, added);
+  const footballAfter = after.find((group) => group.sport.id === "Football");
+  assert.ok(footballAfter);
+  assert.equal(footballAfter.years[0], "2026-27");
+  assert.equal(footballAfter.years.length, footballBefore + 1);
+
+  const split = applyTitleOverride({}, "M Outdoor T&F", "2026-27", "Texas A&M/USC");
+  const texasAm = schoolByName("Texas A&M");
+  const usc = schoolByName("USC");
+  assert.ok(texasAm && usc);
+  assert.ok(
+    schoolTitlesBySport(texasAm.id, split)
+      .find((group) => group.sport.id === "M Outdoor T&F")
+      ?.years.includes("2026-27"),
+  );
+  assert.ok(
+    schoolTitlesBySport(usc.id, split)
+      .find((group) => group.sport.id === "M Outdoor T&F")
+      ?.years.includes("2026-27"),
+  );
+
+  const cleared = applyTitleOverride({}, "Football", "2025-26", "");
+  const indianaCleared = schoolTitlesBySport(indiana.id, cleared).find(
+    (group) => group.sport.id === "Football",
+  );
+  assert.ok(!indianaCleared?.years.includes("2025-26"));
 });
 
 test("championships picker pool includes every CBB D1 school", () => {
