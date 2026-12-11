@@ -471,6 +471,36 @@ export function schoolTitleCount(
   return countTitles(null, overrides, sportId).get(schoolId)?.titles ?? 0;
 }
 
+export type NcaaSchoolSportTitles = {
+  sport: NcaaSport;
+  years: string[];
+};
+
+/** Every national title for a school, grouped by sport in board order, years newest first. */
+export function schoolTitlesBySport(
+  schoolId: string,
+  overrides?: NcaaTitleOverrides | null,
+): NcaaSchoolSportTitles[] {
+  const titles = resolvedTitles(overrides);
+  const groups: NcaaSchoolSportTitles[] = [];
+  for (const sport of NCAA_SPORTS) {
+    const byYear = titles[sport.id];
+    if (!byYear) continue;
+    const years: string[] = [];
+    for (const [year, raw] of Object.entries(byYear)) {
+      for (const name of splitChampionNames(raw)) {
+        const school = schoolByName(name);
+        const key = school?.id ?? name;
+        if (key === schoolId) years.push(year);
+      }
+    }
+    if (years.length === 0) continue;
+    years.sort((left, right) => compareAcademicYears(right, left));
+    groups.push({ sport, years });
+  }
+  return groups;
+}
+
 export type NcaaLatestItem = {
   sport: NcaaSport;
   year: string;

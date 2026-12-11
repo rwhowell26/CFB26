@@ -6129,6 +6129,111 @@ button.ncaa-cell:hover,
   width: min(560px, calc(100vw - 2rem));
 }
 
+.ncaa-school-titles-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 12px;
+  flex: none;
+}
+
+.ncaa-school-titles-identity .team-logo {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+.ncaa-school-titles-name {
+  margin: 0;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.ncaa-school-titles-count {
+  margin: 0.12rem 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.ncaa-school-season {
+  margin: 0 0 0.65rem;
+}
+
+.ncaa-school-season-label {
+  margin: 0 0 0.28rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ncaa-school-sport {
+  margin: 0 0 0.45rem;
+  padding: 0.32rem 0.4rem 0.42rem;
+  border-radius: 12px;
+  background: rgba(11, 31, 68, 0.045);
+}
+
+.ncaa-school-sport.is-selected {
+  background: rgba(197, 163, 84, 0.18);
+  box-shadow: inset 3px 0 0 #c5a354;
+}
+
+.ncaa-school-sport-head {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem;
+  border: 0;
+  background: transparent;
+  padding: 0.05rem 0.05rem 0.25rem;
+  cursor: pointer;
+  text-align: left;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.02rem;
+  font-weight: 700;
+}
+
+.ncaa-school-sport-head strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.ncaa-school-years {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.26rem;
+}
+
+.ncaa-school-year {
+  border: 1px solid var(--line);
+  background: #fffef9;
+  border-radius: 999px;
+  padding: 0.14rem 0.36rem;
+  font-size: 0.7rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.ncaa-school-year:hover {
+  border-color: #0b1f44;
+  background: rgba(11, 31, 68, 0.08);
+}
+
 .ncaa-picker {
   width: min(720px, calc(100vw - 2rem));
   max-height: min(92vh, 920px);

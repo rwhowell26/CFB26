@@ -34,6 +34,7 @@ import {
   mergeContentionLeaders,
   schoolCountWithTitles,
   schoolTitleCount,
+  schoolTitlesBySport,
   sportById,
   sportsBySeason,
   sportsForView,
@@ -41,6 +42,7 @@ import {
   titleLeaders,
   totalTitles,
   type NcaaFieldOverrides,
+  type NcaaSchoolSportTitles,
   type NcaaSeason,
   type NcaaSport,
   type NcaaTitleCell,
@@ -474,6 +476,121 @@ function LeaderRows({
   );
 }
 
+function SchoolTitlesPanel({
+  school,
+  groups,
+  selectedSportId,
+  onSelectSport,
+  onJumpYear,
+}: {
+  school: NcaaSchool;
+  groups: NcaaSchoolSportTitles[];
+  selectedSportId: string | null;
+  onSelectSport: (sportId: string) => void;
+  onJumpYear: (year: string) => void;
+}) {
+  const fill = teamFillColors(school.color, school.alternateColor, school.id);
+  const total = groups.reduce((sum, group) => sum + group.years.length, 0);
+  const seasons = sportsBySeason(groups.map((group) => group.sport));
+  const showSeasons = seasons.length > 1;
+
+  return (
+    <div className="ncaa-alltime-panel ncaa-school-titles" data-ncaa-school-titles={school.id}>
+      <div className="ncaa-school-titles-identity" style={{ backgroundColor: fill.backgroundColor, color: fill.color }}>
+        <TeamLogo team={school} onFill={fill.backgroundColor} />
+        <div>
+          <p className="ncaa-school-titles-name">{school.name}</p>
+          <p className="ncaa-school-titles-count">
+            {total
+              ? `${total} ${total === 1 ? "title" : "titles"} · ${groups.length} ${groups.length === 1 ? "sport" : "sports"}`
+              : "No national titles yet"}
+          </p>
+        </div>
+      </div>
+      <div className="ncaa-alltime-scroll ncaa-school-titles-scroll">
+        {groups.length === 0 ? (
+          <p className="ncaa-empty">This school has no national titles on the board.</p>
+        ) : showSeasons ? (
+          seasons.map((season) => {
+            const items = groups.filter((group) => group.sport.season === season.season);
+            if (items.length === 0) return null;
+            return (
+              <div key={season.season} className="ncaa-school-season">
+                <p className="ncaa-school-season-label">
+                  {season.season === "fall" ? "Fall" : season.season === "winter" ? "Winter" : "Spring"}
+                </p>
+                {items.map((group) => (
+                  <SportTitleGroup
+                    key={group.sport.id}
+                    group={group}
+                    selected={selectedSportId === group.sport.id}
+                    onSelectSport={onSelectSport}
+                    onJumpYear={onJumpYear}
+                  />
+                ))}
+              </div>
+            );
+          })
+        ) : (
+          groups.map((group) => (
+            <SportTitleGroup
+              key={group.sport.id}
+              group={group}
+              selected={selectedSportId === group.sport.id}
+              onSelectSport={onSelectSport}
+              onJumpYear={onJumpYear}
+            />
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SportTitleGroup({
+  group,
+  selected,
+  onSelectSport,
+  onJumpYear,
+}: {
+  group: NcaaSchoolSportTitles;
+  selected: boolean;
+  onSelectSport: (sportId: string) => void;
+  onJumpYear: (year: string) => void;
+}) {
+  return (
+    <section
+      className={`ncaa-school-sport${selected ? " is-selected" : ""}`}
+      data-ncaa-sport-titles={group.sport.id}
+    >
+      <button
+        type="button"
+        className="ncaa-school-sport-head"
+        aria-pressed={selected}
+        onClick={() => onSelectSport(group.sport.id)}
+      >
+        <span>{group.sport.label}</span>
+        <strong>{group.years.length}</strong>
+      </button>
+      <ul className="ncaa-school-years">
+        {group.years.map((year) => (
+          <li key={year}>
+            <button
+              type="button"
+              className="ncaa-school-year"
+              onClick={() => onJumpYear(year)}
+              title={formatYearLabel(year)}
+              aria-label={`${group.sport.label} ${formatYearLabel(year)}`}
+            >
+              {formatYearLabel(year)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function AllTimePanel({
   rows,
   focusedId,
@@ -656,8 +773,14 @@ export function NcaaNationalTab() {
     [overrides, selectedSportId, contention],
   );
   const latest = useMemo(() => latestChampions(new Date(), overrides, fields), [overrides, fields]);
-  const focusedSchool = schoolById(focusedId);
+  const focusedSchool =
+    (focusedId ? allTime.find((row) => row.school.id === focusedId)?.school : undefined) ??
+    schoolById(focusedId);
   const focusedCount = focusedId ? schoolTitleCount(focusedId, overrides, selectedSportId) : 0;
+  const focusedTitles = useMemo(
+    () => (focusedId ? schoolTitlesBySport(focusedId, overrides) : []),
+    [focusedId, overrides],
+  );
   const crowns = totalTitles(overrides, selectedSportId);
   const schoolCount = schoolCountWithTitles(overrides, selectedSportId);
   const yearIndex = NCAA_YEARS.indexOf(visibleYear);
@@ -932,28 +1055,48 @@ export function NcaaNationalTab() {
         </section>
         <aside className="ncaa-leaders" aria-label="All-time title leaders">
           <section id="ncaa-all-time" className="ncaa-alltime-section">
-            <div className="ncaa-alltime-head">
-              <h2>{selectedSport ? `${selectedSport.label} all-time` : "All-time"}</h2>
-              <button type="button" className="ghost-btn" onClick={() => setAllTimeOpen(true)}>
-                Full list
-              </button>
-            </div>
-            <p className="ncaa-alltime-meta">
-              {selectedSport ? `${selectedSport.label} ranks · ` : ""}
-              {schoolCount} schools · {crowns.toLocaleString()} titles
-              {contention.length
-                ? ` · ${contention.length} in contention this year`
-                : ""}
-            </p>
-            <AllTimePanel
-              rows={allTime}
-              focusedId={focusedId}
-              query={allTimeQuery}
-              onQuery={setAllTimeQuery}
-              onSelect={selectSchool}
-              compact
-              contentionIds={contentionIds}
-            />
+            {focusedSchool ? (
+              <>
+                <div className="ncaa-alltime-head">
+                  <h2>Titles</h2>
+                  <button type="button" className="ghost-btn" onClick={() => setFocusedId(null)}>
+                    Back to list
+                  </button>
+                </div>
+                <SchoolTitlesPanel
+                  school={focusedSchool}
+                  groups={focusedTitles}
+                  selectedSportId={selectedSportId}
+                  onSelectSport={selectSport}
+                  onJumpYear={(year) => jumpToYear(year, "auto")}
+                />
+              </>
+            ) : (
+              <>
+                <div className="ncaa-alltime-head">
+                  <h2>{selectedSport ? `${selectedSport.label} all-time` : "All-time"}</h2>
+                  <button type="button" className="ghost-btn" onClick={() => setAllTimeOpen(true)}>
+                    Full list
+                  </button>
+                </div>
+                <p className="ncaa-alltime-meta">
+                  {selectedSport ? `${selectedSport.label} ranks · ` : ""}
+                  {schoolCount} schools · {crowns.toLocaleString()} titles
+                  {contention.length
+                    ? ` · ${contention.length} in contention this year`
+                    : ""}
+                </p>
+                <AllTimePanel
+                  rows={allTime}
+                  focusedId={focusedId}
+                  query={allTimeQuery}
+                  onQuery={setAllTimeQuery}
+                  onSelect={selectSchool}
+                  compact
+                  contentionIds={contentionIds}
+                />
+              </>
+            )}
           </section>
         </aside>
       </div>
