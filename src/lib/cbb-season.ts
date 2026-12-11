@@ -40,7 +40,7 @@ export const CBB_SCHEDULE_TEAM_LIMIT = 64;
 /** Completed seed-list spots shown beside the current compare. */
 export const COMPLETED_ABOVE = 8;
 
-export type SportId = "cfb" | "cbb" | "wc" | "ncaa";
+export type SportId = "cfb" | "cbb" | "wc" | "ncaa" | "dynasty";
 
 export function formatCbbDate(iso: string, now = new Date(iso)): string {
   return new Intl.DateTimeFormat("en-US", {
