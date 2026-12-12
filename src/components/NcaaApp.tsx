@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { NcaaNationalTab } from "@/components/NcaaNationalTab";
+import { NcaaNationalTab, NcaaSecTab } from "@/components/NcaaNationalTab";
 import {
   NCAA_PAGES,
+  NCAA_SEC_BOARD,
   totalTitles,
   type NcaaPageId,
 } from "@/lib/ncaa-championships";
 import { useNcaaNational } from "@/lib/ncaa-national-storage";
+import { useNcaaSec } from "@/lib/ncaa-sec-storage";
 
 function SheetStub({
   kicker,
@@ -31,18 +33,31 @@ function SheetStub({
 export function NcaaApp() {
   const [page, setPage] = useState<NcaaPageId>("national");
   const { overrides } = useNcaaNational();
-  const crowns = totalTitles(overrides);
+  const { overrides: secOverrides } = useNcaaSec();
+  const nationalCrowns = totalTitles(overrides);
+  const secCrowns = totalTitles(secOverrides, null, NCAA_SEC_BOARD);
+  const boardLayout = page === "national" || page === "sec";
 
   return (
-    <div className={`app-shell ncaa-mode${page === "national" ? " is-national" : ""}`}>
+    <div className={`app-shell ncaa-mode${boardLayout ? " is-national" : ""}`}>
       <header className="topbar">
         <div className="brand-block">
           <p className="brand">NCAA</p>
-          <h1>Division I championships</h1>
+          <h1>{page === "sec" ? "SEC championships" : "Division I championships"}</h1>
           <p className="tagline">
-            Team titles from Reed&apos;s National board · {crowns.toLocaleString()}
-            {" "}
-            crowns · 1869 to now
+            {page === "sec" ? (
+              <>
+                Conference titles from Reed&apos;s SEC board · {secCrowns.toLocaleString()}
+                {" "}
+                crowns · 1933 to now
+              </>
+            ) : (
+              <>
+                Team titles from Reed&apos;s National board · {nationalCrowns.toLocaleString()}
+                {" "}
+                crowns · 1869 to now
+              </>
+            )}
           </p>
         </div>
       </header>
@@ -75,11 +90,7 @@ export function NcaaApp() {
           copy="Atlantic Coast Conference championships, same decade layout as National."
         />
       ) : page === "sec" ? (
-        <SheetStub
-          kicker="Conference titles"
-          title="SEC"
-          copy="Southeastern Conference championships, same decade layout as National."
-        />
+        <NcaaSecTab />
       ) : (
         <SheetStub
           kicker="Ole Miss · Mississippi State"

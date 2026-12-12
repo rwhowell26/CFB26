@@ -6,8 +6,12 @@ test("sanitize keeps known sport/year champion overrides", () => {
   const next = sanitizeTitleOverrides({
     Football: { "2026-27": "Indiana", "nope": "Alabama", extra: 3 },
     UnknownSport: { "2026-27": "Iowa" },
+    Equestrian: { "2026-27": "Auburn" },
   });
-  assert.deepEqual(next, { Football: { "2026-27": "Indiana" } });
+  assert.deepEqual(next, {
+    Football: { "2026-27": "Indiana" },
+    Equestrian: { "2026-27": "Auburn" },
+  });
 });
 
 test("sanitize rejects junk and returns a stable empty object", () => {
