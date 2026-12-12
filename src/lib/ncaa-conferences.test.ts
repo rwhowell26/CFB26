@@ -42,39 +42,34 @@ test("NCAA inner tabs keep Big 3 as a stub and build ACC with the other conferen
   assert.equal(NCAA_EGGBOWL_BOARD.championOnly, false);
 });
 
-test("National and SEC boards are unchanged", () => {
+test("National titles stay filled; SEC conference cells start empty", () => {
   assert.equal(titleLeaders(null, 1)[0]?.name, "Stanford");
   assert.equal(titleLeaders(null, 1)[0]?.titles, 141);
   const football = titleCell("Football", "2025-26");
   assert.equal(football.kind, "champions");
   if (football.kind === "champions") assert.deepEqual(football.names, ["Indiana"]);
-  assert.equal(titleLeaders(null, 1, null, null, NCAA_SEC_BOARD)[0]?.name, "Florida");
-  assert.equal(titleLeaders(null, 1, null, null, NCAA_SEC_BOARD)[0]?.titles, 241);
-  const secFootball = titleCell("Football", "2025-26", null, null, NCAA_SEC_BOARD);
-  assert.equal(secFootball.kind, "champions");
-  if (secFootball.kind === "champions") assert.deepEqual(secFootball.names, ["Georgia"]);
+  assert.deepEqual(titleLeaders(null, 1, null, null, NCAA_SEC_BOARD), []);
+  assert.equal(titleCell("Football", "2025-26", null, null, NCAA_SEC_BOARD).kind, "empty");
 });
 
-test("Big 12 board uses conference-scoped sports and recent champions", () => {
+test("Big 12 board keeps conference sports with empty champion cells", () => {
   assert.equal(NCAA_BIG12_SPORTS.length, 25);
   assert.equal(NCAA_BIG12_BOARD.years[0], "1996-97");
   assert.equal(NCAA_BIG12_BOARD.years.at(-1), "2028-29");
-  const football = titleCell("Football", "2025-26", null, null, NCAA_BIG12_BOARD);
-  assert.equal(football.kind, "champions");
-  if (football.kind === "champions") {
-    assert.deepEqual(football.names, ["Texas Tech"]);
-    assert.equal(football.schools[0]?.id, schoolByName("Texas Tech")?.id);
+  for (const sport of NCAA_BIG12_SPORTS) {
+    for (const year of NCAA_BIG12_BOARD.years) {
+      const cell = titleCell(sport.id, year, null, null, NCAA_BIG12_BOARD);
+      assert.notEqual(cell.kind, "champions", `${sport.id} ${year}`);
+    }
   }
-  const utah = titleCell("Football", "2026-27", null, null, NCAA_BIG12_BOARD);
-  assert.equal(utah.kind, "empty");
-  const basketball = titleCell("Basketball", "2025-26", null, null, NCAA_BIG12_BOARD);
-  assert.equal(basketball.kind, "champions");
-  if (basketball.kind === "champions") assert.deepEqual(basketball.names, ["Arizona"]);
-  assert.ok(totalTitles(null, null, NCAA_BIG12_BOARD) > 400);
-  assert.ok(!titleLeaders(null, 8, null, null, NCAA_BIG12_BOARD).some((row) => row.name === "Stanford"));
+  assert.equal(titleCell("Football", "2025-26", null, null, NCAA_BIG12_BOARD).kind, "empty");
+  assert.equal(titleCell("Football", "2026-27", null, null, NCAA_BIG12_BOARD).kind, "empty");
+  assert.equal(titleCell("Basketball", "2025-26", null, null, NCAA_BIG12_BOARD).kind, "empty");
+  assert.equal(totalTitles(null, null, NCAA_BIG12_BOARD), 0);
+  assert.deepEqual(titleLeaders(null, 8, null, null, NCAA_BIG12_BOARD), []);
 });
 
-test("Big Ten board uses conference-scoped sports and recent champions", () => {
+test("Big Ten board keeps conference sports with empty champion cells", () => {
   assert.equal(NCAA_BIGTEN_SPORTS.length, 28);
   assert.ok(NCAA_BIGTEN_SPORTS.some((sport) => sport.id === "Wrestling"));
   assert.ok(NCAA_BIGTEN_SPORTS.some((sport) => sport.id === "Volleyball"));
@@ -82,18 +77,17 @@ test("Big Ten board uses conference-scoped sports and recent champions", () => {
   assert.ok(NCAA_BIGTEN_SPORTS.some((sport) => sport.id === "Field Hockey"));
   assert.equal(NCAA_BIGTEN_BOARD.years[0], "1896-97");
   assert.equal(NCAA_BIGTEN_BOARD.years.at(-1), "2028-29");
-  const football = titleCell("Football", "2025-26", null, null, NCAA_BIGTEN_BOARD);
-  assert.equal(football.kind, "champions");
-  if (football.kind === "champions") assert.deepEqual(football.names, ["Indiana"]);
-  const oregon = titleCell("Football", "2024-25", null, null, NCAA_BIGTEN_BOARD);
-  assert.equal(oregon.kind, "champions");
-  if (oregon.kind === "champions") assert.deepEqual(oregon.names, ["Oregon"]);
-  const basketball = titleCell("Basketball", "2025-26", null, null, NCAA_BIGTEN_BOARD);
-  assert.equal(basketball.kind, "champions");
-  if (basketball.kind === "champions") assert.deepEqual(basketball.names, ["Michigan"]);
-  const current = titleCell("Football", "2026-27", null, null, NCAA_BIGTEN_BOARD);
-  assert.equal(current.kind, "empty");
-  assert.ok(totalTitles(null, null, NCAA_BIGTEN_BOARD) > 400);
+  for (const sport of NCAA_BIGTEN_SPORTS) {
+    for (const year of NCAA_BIGTEN_BOARD.years) {
+      const cell = titleCell(sport.id, year, null, null, NCAA_BIGTEN_BOARD);
+      assert.notEqual(cell.kind, "champions", `${sport.id} ${year}`);
+    }
+  }
+  assert.equal(titleCell("Football", "2025-26", null, null, NCAA_BIGTEN_BOARD).kind, "empty");
+  assert.equal(titleCell("Football", "2024-25", null, null, NCAA_BIGTEN_BOARD).kind, "empty");
+  assert.equal(titleCell("Basketball", "2025-26", null, null, NCAA_BIGTEN_BOARD).kind, "empty");
+  assert.equal(titleCell("Football", "2026-27", null, null, NCAA_BIGTEN_BOARD).kind, "empty");
+  assert.equal(totalTitles(null, null, NCAA_BIGTEN_BOARD), 0);
 });
 
 test("Egg Bowl is the first rivalry and maps Split/Tie to both schools", () => {
