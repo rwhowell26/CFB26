@@ -25,6 +25,8 @@ type Props = {
   field?: NcaaFieldSlot;
   originalRaw?: string;
   seededDate?: string;
+  /** Conference boards pick champion(s) only; National keeps the contention field. */
+  mode?: "field" | "champion";
   onPick: (name: string) => void;
   onClear: () => void;
   onRestore: () => void;
@@ -41,6 +43,7 @@ export function NcaaSchoolPicker({
   field = emptyFieldSlot(),
   originalRaw,
   seededDate,
+  mode = "field",
   onPick,
   onClear,
   onRestore,
@@ -65,6 +68,7 @@ export function NcaaSchoolPicker({
   const overridden = current !== original;
   const fallbackDate = seededDate ?? nextPostseasonDate(target.sport.id, target.year) ?? "";
   const dateValue = field.nextDate || fallbackDate;
+  const championOnly = mode === "champion";
   const schools = useMemo(() => searchSchools(query), [query]);
   const remainingSchools = useMemo(
     () => field.remaining.map((name) => schoolByName(name)).filter((school): school is NcaaSchool => Boolean(school)),
@@ -105,9 +109,13 @@ export function NcaaSchoolPicker({
               {target.sport.label} · {formatYearLabel(target.year)}
             </h2>
             <p>
-              {current
-                ? `Now ${current}. Add the field, then eliminate teams as they go.`
-                : "Add teams still in contention, then eliminate them as the field shrinks."}
+              {championOnly
+                ? current
+                  ? `Now ${current}. Click another school to add a co-champion, or click a selected school to remove it.`
+                  : "Search and select the champion. Click more than one school for co-champions."
+                : current
+                  ? `Now ${current}. Add the field, then eliminate teams as they go.`
+                  : "Add teams still in contention, then eliminate them as the field shrinks."}
             </p>
           </div>
           <button type="button" className="ghost-btn" onClick={onClose}>
@@ -115,6 +123,7 @@ export function NcaaSchoolPicker({
           </button>
         </header>
 
+        {championOnly ? null : (
         <label className="ncaa-next-date">
           <span>Next postseason game</span>
           <input
@@ -124,7 +133,52 @@ export function NcaaSchoolPicker({
           />
           {dateValue ? <em>{formatUpcomingDate(dateValue)}</em> : null}
         </label>
+        )}
 
+        {championOnly ? (
+        <section className="ncaa-field-editor" aria-label="Selected champions">
+          <div className="ncaa-field-editor-head">
+            <h3>Champion{target.currentNames.length > 1 ? "s" : ""}</h3>
+            <p>
+              {target.currentNames.length
+                ? `${target.currentNames.length} selected · click a logo to remove`
+                : "Search below to pick the champion."}
+            </p>
+          </div>
+          {target.currentNames.length ? (
+            <ul className="ncaa-field-picker-logos" style={{ "--ncaa-field-count": target.currentNames.length } as CSSProperties}>
+              {target.currentNames.map((name) => {
+                const school = schoolByName(name);
+                if (!school) {
+                  return (
+                    <li key={name}>
+                      <button type="button" className="ncaa-field-elim" onClick={() => onPick(name)}>
+                        <span>{name}</span>
+                      </button>
+                    </li>
+                  );
+                }
+                return (
+                  <li key={school.id}>
+                    <button
+                      type="button"
+                      className="ncaa-field-elim"
+                      onClick={() => onPick(school.name)}
+                      aria-label={`Remove ${school.name}`}
+                      title={`Remove ${school.name}`}
+                    >
+                      <TeamLogo team={school} fallback={school.abbreviation} />
+                      <span>{school.shortName}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="ncaa-field-empty">No champion selected yet.</p>
+          )}
+        </section>
+        ) : (
         <section className="ncaa-field-editor" aria-label="Teams in contention">
           <div className="ncaa-field-editor-head">
             <h3>In contention</h3>
@@ -182,12 +236,13 @@ export function NcaaSchoolPicker({
             </div>
           ) : null}
         </section>
+        )}
 
         <div className="bowl-picker-tools">
           <input
             ref={searchRef}
             type="search"
-            placeholder="Add a school to the field"
+            placeholder={championOnly ? "Search for a champion" : "Add a school to the field"}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -210,7 +265,8 @@ export function NcaaSchoolPicker({
                 school={school}
                 selected={currentIds.has(school.id)}
                 inField={remainingIds.has(school.id)}
-                onAdd={onAddTeam}
+                championOnly={championOnly}
+                onAdd={championOnly ? onPick : onAddTeam}
                 onPick={onPick}
               />
             ))}
@@ -227,12 +283,14 @@ function PickerRow({
   school,
   selected,
   inField,
+  championOnly,
   onAdd,
   onPick,
 }: {
   school: NcaaSchool;
   selected: boolean;
   inField: boolean;
+  championOnly: boolean;
   onAdd: (name: string) => void;
   onPick: (name: string) => void;
 }) {
@@ -244,12 +302,24 @@ function PickerRow({
           <TeamLogo team={school} onFill={fill.backgroundColor} />
           <span className="bowl-slot-copy">
             <strong>{school.name}</strong>
-            <span>{selected ? "This champion" : inField ? "In the field" : "Add to field"}</span>
+            <span>
+              {championOnly
+                ? selected
+                  ? "Selected champion · click to remove"
+                  : "Set as champion"
+                : selected
+                  ? "This champion"
+                  : inField
+                    ? "In the field"
+                    : "Add to field"}
+            </span>
           </span>
         </button>
-        <button type="button" className="ncaa-field-crown" onClick={() => onPick(school.name)}>
-          Crown
-        </button>
+        {championOnly ? null : (
+          <button type="button" className="ncaa-field-crown" onClick={() => onPick(school.name)}>
+            Crown
+          </button>
+        )}
       </div>
     </li>
   );

@@ -177,6 +177,6 @@ test("SEC champion overrides update school counts", () => {
   assert.equal(schoolTitleCount(georgia.id, added, "Football", NCAA_SEC_BOARD), before + 1);
   const fields = addFieldTeam({}, "Basketball", "2026-27", "Kentucky");
   const cell = titleCell("Basketball", "2026-27", null, fields, NCAA_SEC_BOARD);
-  assert.equal(cell.kind, "field");
-  if (cell.kind === "field") assert.deepEqual(cell.names, ["Kentucky"]);
+  assert.equal(cell.kind, "upcoming");
+  if (cell.kind === "upcoming") assert.equal(cell.date, "2027-03-14");
 });
