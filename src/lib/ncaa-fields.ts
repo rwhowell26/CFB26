@@ -1,3 +1,6 @@
+import { NCAA_BIG12_DATA } from "./ncaa-big12-data";
+import { NCAA_BIGTEN_DATA } from "./ncaa-bigten-data";
+import { NCAA_EGGBOWL_DATA } from "./ncaa-eggbowl-data";
 import { NCAA_NATIONAL_DATA } from "./ncaa-national-data";
 import { NCAA_SEC_DATA } from "./ncaa-sec-data";
 import { schoolByName, type NcaaSchool } from "./ncaa-schools";
@@ -17,6 +20,12 @@ const SPORT_IDS = new Set([
   ...Object.keys(NCAA_NATIONAL_DATA.upcoming),
   ...Object.keys(NCAA_SEC_DATA.titles),
   ...Object.keys(NCAA_SEC_DATA.upcoming),
+  ...Object.keys(NCAA_BIG12_DATA.titles),
+  ...Object.keys(NCAA_BIG12_DATA.upcoming),
+  ...Object.keys(NCAA_BIGTEN_DATA.titles),
+  ...Object.keys(NCAA_BIGTEN_DATA.upcoming),
+  ...Object.keys(NCAA_EGGBOWL_DATA.titles),
+  ...Object.keys(NCAA_EGGBOWL_DATA.upcoming),
 ]);
 const YEAR_RE = /^\d{4}-\d{2,4}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -85,6 +94,53 @@ export const NCAA_SEC_NEXT_POSTSEASON: Record<string, Record<string, string>> = 
   "W Outdoor T&F": { "2026-27": "2027-05-15" },
   "M Tennis": { "2026-27": "2027-04-25" },
   "W Tennis": { "2026-27": "2027-04-25" },
+};
+
+/** Next Big 12 championship session when Reed has not set a date. Football 2026 is already decided. */
+export const NCAA_BIG12_NEXT_POSTSEASON: Record<string, Record<string, string>> = {
+  Basketball: { "2026-27": "2027-03-13" },
+  "W Basketball": { "2026-27": "2027-03-10" },
+  Baseball: { "2026-27": "2027-05-29" },
+  Softball: { "2026-27": "2027-05-15" },
+  "M Golf": { "2026-27": "2027-04-25" },
+  "W Golf": { "2026-27": "2027-04-18" },
+  Gymnastics: { "2026-27": "2027-03-21" },
+  "Indoor T&F": { "2026-27": "2027-02-27" },
+  "W Indoor T&F": { "2026-27": "2027-02-27" },
+  "Outdoor T&F": { "2026-27": "2027-05-16" },
+  "W Outdoor T&F": { "2026-27": "2027-05-16" },
+  "Swimming/Diving": { "2026-27": "2027-02-25" },
+  "W Swimming/Diving": { "2026-27": "2027-02-25" },
+  "M Tennis": { "2026-27": "2027-04-24" },
+  "W Tennis": { "2026-27": "2027-04-24" },
+  Wrestling: { "2026-27": "2027-03-08" },
+  Equestrian: { "2026-27": "2027-03-28" },
+  Rowing: { "2026-27": "2027-05-16" },
+  "W Lacrosse": { "2026-27": "2027-05-02" },
+  "Beach Volleyball": { "2026-27": "2027-05-08" },
+};
+
+/** Next Big Ten championship session when Reed has not set a date. Football 2025 is already decided. */
+export const NCAA_BIGTEN_NEXT_POSTSEASON: Record<string, Record<string, string>> = {
+  Basketball: { "2026-27": "2027-03-14" },
+  "W Basketball": { "2026-27": "2027-03-07" },
+  Baseball: { "2026-27": "2027-05-29" },
+  Softball: { "2026-27": "2027-05-15" },
+  "M Soccer": { "2026-27": "2026-11-16" },
+  Soccer: { "2026-27": "2026-11-09" },
+  "M Lacrosse": { "2026-27": "2027-05-02" },
+  "W Lacrosse": { "2026-27": "2027-05-02" },
+};
+
+/** Next Egg Bowl / rivalry dates. Football 2026 is already on the sheet. */
+export const NCAA_EGGBOWL_NEXT_POSTSEASON: Record<string, Record<string, string>> = {
+  Football: { "2027-28": "2027-11-25" },
+  Basketball: { "2026-27": "2027-02-21" },
+  Baseball: { "2026-27": "2027-04-24" },
+  "W Basketball": { "2026-27": "2027-02-14" },
+  Softball: { "2026-27": "2027-04-17" },
+  "M Tennis": { "2026-27": "2027-04-10" },
+  "W Tennis": { "2026-27": "2027-04-10" },
 };
 
 export function emptyFieldSlot(): NcaaFieldSlot {
