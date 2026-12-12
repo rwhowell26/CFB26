@@ -5266,6 +5266,46 @@ body:has(.ncaa-national.is-every) .sport-bar {
   border-color: #0b1f44;
 }
 
+.ncaa-rivalries {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.ncaa-rivalries .ncaa-national {
+  flex: 1;
+  min-height: 0;
+}
+
+.ncaa-rivalry-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.85rem;
+  margin: 0 0 0.35rem;
+}
+
+.ncaa-rivalry-bar label {
+  margin: 0;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.ncaa-rivalry-bar select {
+  min-width: 12rem;
+  padding: 0.4rem 0.7rem;
+}
+
+.ncaa-rivalry-kicker {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
 .ncaa-stub {
   max-width: 36rem;
 }

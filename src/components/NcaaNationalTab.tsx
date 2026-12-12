@@ -14,6 +14,8 @@ import {
 import { NcaaSchoolPicker, type NcaaPickerTarget } from "@/components/NcaaSchoolPicker";
 import { TeamLogo } from "@/components/TeamLogo";
 import {
+  NCAA_BIG12_BOARD,
+  NCAA_BIGTEN_BOARD,
   NCAA_NATIONAL_BOARD,
   NCAA_SEC_BOARD,
   NCAA_SEASONS,
@@ -50,6 +52,7 @@ import {
   type NcaaTitleOverrides,
 } from "@/lib/ncaa-championships";
 import { fieldSlot } from "@/lib/ncaa-fields";
+import { useNcaaStoredBoard } from "@/lib/ncaa-board-storage";
 import { useNcaaNational } from "@/lib/ncaa-national-storage";
 import { useNcaaSec } from "@/lib/ncaa-sec-storage";
 import { schoolById, schoolByName, type NcaaSchool } from "@/lib/ncaa-schools";
@@ -748,7 +751,7 @@ function syncDecadeChip(id: string) {
 
 type NcaaBoardMemory = ReturnType<typeof useNcaaNational>;
 
-function NcaaBoardView({
+export function NcaaBoardView({
   board,
   memory,
 }: {
@@ -1235,4 +1238,14 @@ export function NcaaNationalTab() {
 export function NcaaSecTab() {
   const memory = useNcaaSec();
   return <NcaaBoardView board={NCAA_SEC_BOARD} memory={memory} />;
+}
+
+export function NcaaBig12Tab() {
+  const memory = useNcaaStoredBoard("cfb26-ncaa-big12-v1", NCAA_BIG12_BOARD);
+  return <NcaaBoardView key="big12" board={NCAA_BIG12_BOARD} memory={memory} />;
+}
+
+export function NcaaBigTenTab() {
+  const memory = useNcaaStoredBoard("cfb26-ncaa-bigten-v1", NCAA_BIGTEN_BOARD);
+  return <NcaaBoardView key="bigten" board={NCAA_BIGTEN_BOARD} memory={memory} />;
 }
