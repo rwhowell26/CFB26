@@ -23,6 +23,8 @@ export type NcaaPickerTarget = {
 type Props = {
   target: NcaaPickerTarget;
   field?: NcaaFieldSlot;
+  originalRaw?: string;
+  seededDate?: string;
   onPick: (name: string) => void;
   onClear: () => void;
   onRestore: () => void;
@@ -37,6 +39,8 @@ type Props = {
 export function NcaaSchoolPicker({
   target,
   field = emptyFieldSlot(),
+  originalRaw,
+  seededDate,
   onPick,
   onClear,
   onRestore,
@@ -49,18 +53,18 @@ export function NcaaSchoolPicker({
 }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
-  const originalRaw = baseChampionRaw(target.sport.id, target.year) ?? "";
+  const sheetRaw = originalRaw ?? baseChampionRaw(target.sport.id, target.year) ?? "";
   const currentIds = new Set(
     target.currentNames.map((name) => schoolByName(name)?.id).filter((id): id is string => Boolean(id)),
   );
   const remainingIds = new Set(
     field.remaining.map((name) => schoolByName(name)?.id).filter((id): id is string => Boolean(id)),
   );
-  const original = originalRaw ? splitChampionNames(originalRaw).join(" / ") : "";
+  const original = sheetRaw ? splitChampionNames(sheetRaw).join(" / ") : "";
   const current = target.currentNames.join(" / ");
   const overridden = current !== original;
-  const seededDate = nextPostseasonDate(target.sport.id, target.year) ?? "";
-  const dateValue = field.nextDate || seededDate;
+  const fallbackDate = seededDate ?? nextPostseasonDate(target.sport.id, target.year) ?? "";
+  const dateValue = field.nextDate || fallbackDate;
   const schools = useMemo(() => searchSchools(query), [query]);
   const remainingSchools = useMemo(
     () => field.remaining.map((name) => schoolByName(name)).filter((school): school is NcaaSchool => Boolean(school)),

@@ -1,4 +1,5 @@
 import { NCAA_NATIONAL_DATA } from "./ncaa-national-data";
+import { NCAA_SEC_DATA } from "./ncaa-sec-data";
 import { schoolByName, type NcaaSchool } from "./ncaa-schools";
 
 export type NcaaFieldSlot = {
@@ -14,6 +15,8 @@ export const EMPTY_FIELD_OVERRIDES: NcaaFieldOverrides = {};
 const SPORT_IDS = new Set([
   ...Object.keys(NCAA_NATIONAL_DATA.titles),
   ...Object.keys(NCAA_NATIONAL_DATA.upcoming),
+  ...Object.keys(NCAA_SEC_DATA.titles),
+  ...Object.keys(NCAA_SEC_DATA.upcoming),
 ]);
 const YEAR_RE = /^\d{4}-\d{2,4}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -62,6 +65,26 @@ export const NCAA_NEXT_POSTSEASON: Record<string, Record<string, string>> = {
   "W Water Polo": { "2026-27": "2027-05-07" },
   Rowing: { "2026-27": "2027-05-28" },
   "Beach Volleyball": { "2026-27": "2027-05-07" },
+};
+
+/** Next SEC championship session when Reed has not set a date. Fall 2026 titles are already decided. */
+export const NCAA_SEC_NEXT_POSTSEASON: Record<string, Record<string, string>> = {
+  Basketball: { "2026-27": "2027-03-14" },
+  "W Basketball": { "2026-27": "2027-03-07" },
+  Gymnastics: { "2026-27": "2027-03-20" },
+  "Indoor T&F": { "2026-27": "2027-02-27" },
+  "W Indoor T&F": { "2026-27": "2027-02-27" },
+  "Swimming/Diving": { "2026-27": "2027-02-20" },
+  "W Swimming/Diving": { "2026-27": "2027-02-20" },
+  Equestrian: { "2026-27": "2027-03-27" },
+  Baseball: { "2026-27": "2027-05-30" },
+  Softball: { "2026-27": "2027-05-15" },
+  "M Golf": { "2026-27": "2027-04-25" },
+  "W Golf": { "2026-27": "2027-04-18" },
+  "Outdoor T&F": { "2026-27": "2027-05-15" },
+  "W Outdoor T&F": { "2026-27": "2027-05-15" },
+  "M Tennis": { "2026-27": "2027-04-25" },
+  "W Tennis": { "2026-27": "2027-04-25" },
 };
 
 export function emptyFieldSlot(): NcaaFieldSlot {
@@ -216,10 +239,12 @@ export function nextPostseasonDate(
   sportId: string,
   year: string,
   fields?: NcaaFieldOverrides | null,
+  upcoming: Record<string, Record<string, string>> = NCAA_NATIONAL_DATA.upcoming,
+  seeded: Record<string, Record<string, string>> = NCAA_NEXT_POSTSEASON,
 ): string | undefined {
   const override = fields?.[sportId]?.[year]?.nextDate;
   if (override) return override;
-  return NCAA_NATIONAL_DATA.upcoming[sportId]?.[year] ?? NCAA_NEXT_POSTSEASON[sportId]?.[year];
+  return upcoming[sportId]?.[year] ?? seeded[sportId]?.[year];
 }
 
 export function schoolsForField(names: string[]): NcaaSchool[] {

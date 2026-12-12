@@ -147,6 +147,8 @@ test("school aliases map spreadsheet quirks", () => {
   assert.equal(schoolByName("Lafeyette")?.id, schoolByName("Lafayette")?.id);
   assert.equal(schoolByName("Miami (FL)")?.id, schoolByName("Miami")?.id);
   assert.equal(schoolByName("San Fransisco")?.id, schoolByName("San Francisco")?.id);
+  assert.equal(schoolByName("Tennesssee")?.id, schoolByName("Tennessee")?.id);
+  assert.equal(schoolByName("Mississipi State")?.id, schoolByName("Mississippi State")?.id);
 });
 
 test("old decades hide sports that did not exist yet", () => {
