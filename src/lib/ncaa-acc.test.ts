@@ -4,6 +4,7 @@ import {
   NCAA_ACC_BOARD,
   NCAA_ACC_SPORTS,
   applyTitleOverride,
+  isAddingChampion,
   schoolCountWithTitles,
   schoolTitleCount,
   sportsForView,
@@ -80,4 +81,12 @@ test("toggleChampionNames adds and removes co-champions", () => {
   assert.equal(toggleChampionNames([], "Clemson"), "Clemson");
   assert.equal(toggleChampionNames(["Clemson"], "Miami"), "Clemson/Miami");
   assert.equal(toggleChampionNames(["Clemson", "Miami"], "Clemson"), "Miami");
+});
+
+test("adding a champion should close the picker; removing should not", () => {
+  assert.equal(isAddingChampion([], "Clemson"), true);
+  assert.equal(isAddingChampion(["Clemson"], "Miami"), true);
+  assert.equal(isAddingChampion(["Clemson"], "Clemson"), false);
+  assert.equal(isAddingChampion(["Clemson", "Miami"], "clemson"), false);
+  assert.equal(isAddingChampion(["Clemson"], "  "), false);
 });

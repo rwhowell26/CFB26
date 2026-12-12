@@ -115,7 +115,7 @@ export function NcaaSchoolPicker({
               {championOnly
                 ? current
                   ? `Now ${current}. Click another school to add a co-champion, or click a selected school to remove it.`
-                  : "Search and select the champion. Click more than one school for co-champions."
+                  : "Search and select the champion. Reopen this cell to add a co-champion."
                 : current
                   ? `Now ${current}. Add the field, then eliminate teams as they go.`
                   : "Add teams still in contention, then eliminate them as the field shrinks."}
