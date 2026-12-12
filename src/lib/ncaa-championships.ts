@@ -1,4 +1,5 @@
 import {
+  NCAA_ACC_NEXT_POSTSEASON,
   NCAA_BIG12_NEXT_POSTSEASON,
   NCAA_BIGTEN_NEXT_POSTSEASON,
   NCAA_EGGBOWL_NEXT_POSTSEASON,
@@ -9,6 +10,7 @@ import {
   schoolsForField,
   type NcaaFieldOverrides,
 } from "./ncaa-fields";
+import { NCAA_ACC_DATA } from "./ncaa-acc-data";
 import { NCAA_BIG12_DATA } from "./ncaa-big12-data";
 import { NCAA_BIGTEN_DATA } from "./ncaa-bigten-data";
 import { NCAA_EGGBOWL_DATA } from "./ncaa-eggbowl-data";
@@ -18,6 +20,7 @@ import { schoolByName, type NcaaSchool } from "./ncaa-schools";
 
 export type { NcaaFieldOverrides, NcaaFieldSlot } from "./ncaa-fields";
 export {
+  NCAA_ACC_NEXT_POSTSEASON,
   NCAA_BIG12_NEXT_POSTSEASON,
   NCAA_BIGTEN_NEXT_POSTSEASON,
   NCAA_EGGBOWL_NEXT_POSTSEASON,
@@ -153,6 +156,38 @@ export const NCAA_SEC_SPORTS: NcaaSport[] = [
   { id: "Equestrian", label: "Equestrian", shortLabel: "Eq", season: "winter" },
 ];
 
+/** Spreadsheet sport rows on the ACC conference board. */
+export const NCAA_ACC_SPORTS: NcaaSport[] = [
+  { id: "Football", label: "Football", shortLabel: "FB", season: "fall" },
+  { id: "Basketball", label: "M Basketball", shortLabel: "M BB", season: "winter" },
+  { id: "Baseball", label: "Baseball", shortLabel: "Base", season: "spring" },
+  { id: "W Basketball", label: "W Basketball", shortLabel: "W BB", season: "winter" },
+  { id: "Softball", label: "Softball", shortLabel: "Soft", season: "spring" },
+  { id: "Volleyball", label: "W Volleyball", shortLabel: "W VB", season: "fall" },
+  { id: "M Soccer", label: "M Soccer", shortLabel: "M Soc", season: "fall" },
+  { id: "W Soccer", label: "W Soccer", shortLabel: "W Soc", season: "fall" },
+  { id: "M Lacrosse", label: "M Lacrosse", shortLabel: "M Lax", season: "spring" },
+  { id: "W Lacrosse", label: "W Lacrosse", shortLabel: "W Lax", season: "spring" },
+  { id: "M Swimming/Diving", label: "M Swim & Dive", shortLabel: "M Sw", season: "winter" },
+  { id: "W Swimming/Diving", label: "W Swim & Dive", shortLabel: "W Sw", season: "winter" },
+  { id: "M Tennis", label: "M Tennis", shortLabel: "M Ten", season: "spring" },
+  { id: "W Tennis", label: "W Tennis", shortLabel: "W Ten", season: "spring" },
+  { id: "M Cross Country", label: "M Cross Country", shortLabel: "M XC", season: "fall" },
+  { id: "W Cross Country", label: "W Cross Country", shortLabel: "W XC", season: "fall" },
+  { id: "M Fencing", label: "M Fencing", shortLabel: "M Fen", season: "winter" },
+  { id: "W Fencing", label: "W Fencing", shortLabel: "W Fen", season: "winter" },
+  { id: "Field Hockey", label: "Field Hockey", shortLabel: "FH", season: "fall" },
+  { id: "M Golf", label: "M Golf", shortLabel: "M Glf", season: "spring" },
+  { id: "W Golf", label: "W Golf", shortLabel: "W Glf", season: "spring" },
+  { id: "W Gymnastics", label: "W Gymnastics", shortLabel: "W Gym", season: "winter" },
+  { id: "M Indoor T&F", label: "M Indoor T&F", shortLabel: "M In", season: "winter" },
+  { id: "W Indoor T&F", label: "W Indoor T&F", shortLabel: "W In", season: "winter" },
+  { id: "M Outdoor T&F", label: "M Outdoor T&F", shortLabel: "M Out", season: "spring" },
+  { id: "W Outdoor T&F", label: "W Outdoor T&F", shortLabel: "W Out", season: "spring" },
+  { id: "Rowing", label: "Rowing", shortLabel: "Row", season: "spring" },
+  { id: "Wrestling", label: "Wrestling", shortLabel: "Wre", season: "winter" },
+];
+
 /** Spreadsheet sport rows on the Big 12 conference board. */
 export const NCAA_BIG12_SPORTS: NcaaSport[] = [
   { id: "Football", label: "Football", shortLabel: "FB", season: "fall" },
@@ -189,10 +224,29 @@ export const NCAA_BIGTEN_SPORTS: NcaaSport[] = [
   { id: "Baseball", label: "Baseball", shortLabel: "Base", season: "spring" },
   { id: "W Basketball", label: "W Basketball", shortLabel: "W BB", season: "winter" },
   { id: "Softball", label: "Softball", shortLabel: "Soft", season: "spring" },
+  { id: "Volleyball", label: "W Volleyball", shortLabel: "W VB", season: "fall" },
   { id: "Soccer", label: "W Soccer", shortLabel: "W Soc", season: "fall" },
   { id: "M Soccer", label: "M Soccer", shortLabel: "M Soc", season: "fall" },
+  { id: "Field Hockey", label: "Field Hockey", shortLabel: "FH", season: "fall" },
+  { id: "Cross Country", label: "M Cross Country", shortLabel: "M XC", season: "fall" },
+  { id: "W Cross Country", label: "W Cross Country", shortLabel: "W XC", season: "fall" },
+  { id: "M Hockey", label: "M Hockey", shortLabel: "M Hky", season: "winter" },
+  { id: "Wrestling", label: "Wrestling", shortLabel: "Wre", season: "winter" },
+  { id: "Gymnastics", label: "W Gymnastics", shortLabel: "W Gym", season: "winter" },
+  { id: "M Gymnastics", label: "M Gymnastics", shortLabel: "M Gym", season: "winter" },
+  { id: "Indoor T&F", label: "M Indoor T&F", shortLabel: "M In", season: "winter" },
+  { id: "W Indoor T&F", label: "W Indoor T&F", shortLabel: "W In", season: "winter" },
+  { id: "Swimming/Diving", label: "M Swim & Dive", shortLabel: "M Sw", season: "winter" },
+  { id: "W Swimming/Diving", label: "W Swim & Dive", shortLabel: "W Sw", season: "winter" },
+  { id: "M Golf", label: "M Golf", shortLabel: "M Glf", season: "spring" },
+  { id: "W Golf", label: "W Golf", shortLabel: "W Glf", season: "spring" },
+  { id: "M Tennis", label: "M Tennis", shortLabel: "M Ten", season: "spring" },
+  { id: "W Tennis", label: "W Tennis", shortLabel: "W Ten", season: "spring" },
   { id: "M Lacrosse", label: "M Lacrosse", shortLabel: "M Lax", season: "spring" },
   { id: "W Lacrosse", label: "W Lacrosse", shortLabel: "W Lax", season: "spring" },
+  { id: "Outdoor T&F", label: "M Outdoor T&F", shortLabel: "M Out", season: "spring" },
+  { id: "W Outdoor T&F", label: "W Outdoor T&F", shortLabel: "W Out", season: "spring" },
+  { id: "Rowing", label: "Rowing", shortLabel: "Row", season: "spring" },
 ];
 
 /** Egg Bowl / rivalry sport rows, including Big 3 and Overall series tallies. */
@@ -210,7 +264,7 @@ export const NCAA_EGGBOWL_SPORTS: NcaaSport[] = [
   { id: "Overall", label: "Overall", shortLabel: "All", season: "fall" },
 ];
 
-export type NcaaBoardId = "national" | "sec" | "big12" | "bigten" | "eggbowl";
+export type NcaaBoardId = "national" | "acc" | "sec" | "big12" | "bigten" | "eggbowl";
 
 export type NcaaBoardCopy = {
   headline: string;
@@ -240,6 +294,8 @@ export type NcaaBoard = {
   yearDecade: Map<string, NcaaDecade>;
   sportMap: Map<string, NcaaSport>;
   copy: NcaaBoardCopy;
+  /** Conference boards pick champion(s) only; National keeps in-contention fields. */
+  championOnly: boolean;
 };
 
 export type NcaaRivalry = {
@@ -255,6 +311,7 @@ function makeBoard(
   sports: NcaaSport[],
   nextPostseason: Record<string, Record<string, string>>,
   copy: NcaaBoardCopy,
+  championOnly = false,
 ): NcaaBoard {
   const decades: NcaaDecade[] = data.decades.map((decade) => ({
     id: decade.id,
@@ -279,8 +336,14 @@ function makeBoard(
     yearDecade,
     sportMap: new Map(sports.map((sport) => [sport.id, sport])),
     copy,
+    championOnly,
   };
 }
+
+const YEAR_HINT =
+  "Scroll year by year, or jump by decade. Click a sport for its all-time list, or a year to pick the champion.";
+const FIELD_YEAR_HINT =
+  "Scroll year by year, or jump by decade. Click a sport for its all-time list, or a year to add the field.";
 
 export const NCAA_NATIONAL_BOARD: NcaaBoard = makeBoard(
   "national",
@@ -298,8 +361,7 @@ export const NCAA_NATIONAL_BOARD: NcaaBoard = makeBoard(
     latestAria: "This academic year",
     emptySchool: "No national titles yet",
     emptyBoard: "This school has no national titles on the board.",
-    yearHint:
-      "Scroll year by year, or jump by decade. Click a sport for its all-time list, or a year to add the field.",
+    yearHint: FIELD_YEAR_HINT,
     allTimeEyebrow: "National titles",
     sportRanks: "all-time ranks on the right.",
   },
@@ -321,15 +383,35 @@ export const NCAA_SEC_BOARD: NcaaBoard = makeBoard(
     latestAria: "This academic year",
     emptySchool: "No SEC titles yet",
     emptyBoard: "This school has no SEC titles on the board.",
-    yearHint:
-      "Scroll year by year, or jump by decade. Click a sport for its all-time list, or a year to add the field.",
+    yearHint: YEAR_HINT,
     allTimeEyebrow: "SEC titles",
     sportRanks: "all-time ranks on the right.",
   },
+  true,
 );
 
-const YEAR_HINT =
-  "Scroll year by year, or jump by decade. Click a sport for its all-time list, or a year to add the field.";
+export const NCAA_ACC_BOARD: NcaaBoard = makeBoard(
+  "acc",
+  NCAA_ACC_DATA,
+  NCAA_ACC_SPORTS,
+  NCAA_ACC_NEXT_POSTSEASON,
+  {
+    headline: "ACC championships",
+    taglineLead: "Conference titles from Reed's ACC board",
+    era: "1953 to now",
+    titlesNoun: "ACC titles",
+    chartAria: "ACC championships by year",
+    leadersAria: "All-time ACC title leaders",
+    searchAria: "Search all-time ACC champions",
+    latestAria: "This academic year",
+    emptySchool: "No ACC titles yet",
+    emptyBoard: "This school has no ACC titles on the board.",
+    yearHint: YEAR_HINT,
+    allTimeEyebrow: "ACC titles",
+    sportRanks: "all-time ranks on the right.",
+  },
+  true,
+);
 
 export const NCAA_BIG12_BOARD: NcaaBoard = makeBoard(
   "big12",
@@ -351,6 +433,7 @@ export const NCAA_BIG12_BOARD: NcaaBoard = makeBoard(
     allTimeEyebrow: "Big 12 titles",
     sportRanks: "all-time ranks on the right.",
   },
+  true,
 );
 
 export const NCAA_BIGTEN_BOARD: NcaaBoard = makeBoard(
@@ -373,6 +456,7 @@ export const NCAA_BIGTEN_BOARD: NcaaBoard = makeBoard(
     allTimeEyebrow: "Big Ten titles",
     sportRanks: "all-time ranks on the right.",
   },
+  true,
 );
 
 export const NCAA_EGGBOWL_BOARD: NcaaBoard = makeBoard(
@@ -391,7 +475,7 @@ export const NCAA_EGGBOWL_BOARD: NcaaBoard = makeBoard(
     latestAria: "This academic year",
     emptySchool: "No series wins yet",
     emptyBoard: "This school has no Egg Bowl wins on the board.",
-    yearHint: YEAR_HINT,
+    yearHint: FIELD_YEAR_HINT,
     allTimeEyebrow: "Egg Bowl",
     sportRanks: "all-time ranks on the right.",
   },
@@ -426,6 +510,7 @@ export const NCAA_CURRENT_DECADE_ID = NCAA_DECADES[0]?.id ?? "2019";
 
 const SPORT_IDS = new Set([
   ...NCAA_SPORTS.map((sport) => sport.id),
+  ...NCAA_ACC_SPORTS.map((sport) => sport.id),
   ...NCAA_SEC_SPORTS.map((sport) => sport.id),
   ...NCAA_BIG12_SPORTS.map((sport) => sport.id),
   ...NCAA_BIGTEN_SPORTS.map((sport) => sport.id),
@@ -494,6 +579,17 @@ export function splitChampionNames(value: string): string[] {
     .split("/")
     .map((part) => part.trim())
     .filter(Boolean);
+}
+
+/** Add or remove a co-champion. Conference cells can hold more than one school. */
+export function toggleChampionNames(current: readonly string[], name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return current.join("/");
+  const needle = trimmed.toLowerCase();
+  const next = current.some((item) => item.toLowerCase() === needle)
+    ? current.filter((item) => item.toLowerCase() !== needle)
+    : [...current, trimmed];
+  return next.join("/");
 }
 
 /**
@@ -641,14 +737,16 @@ export function titleCell(
     return { kind: "champions", names, schools: schoolsForNames(names) };
   }
   const date = nextPostseasonDate(sportId, year, fields, source.data.upcoming, source.nextPostseason);
-  const slot = fieldSlot(sportId, year, fields);
-  if (slot.remaining.length > 0) {
-    return {
-      kind: "field",
-      names: slot.remaining,
-      schools: schoolsForField(slot.remaining),
-      date,
-    };
+  if (!source.championOnly) {
+    const slot = fieldSlot(sportId, year, fields);
+    if (slot.remaining.length > 0) {
+      return {
+        kind: "field",
+        names: slot.remaining,
+        schools: schoolsForField(slot.remaining),
+        date,
+      };
+    }
   }
   if (date) return { kind: "upcoming", date };
   return { kind: "empty" };
@@ -894,5 +992,10 @@ export function sportsForView(
 ): NcaaSport[] {
   const source = resolveBoard(options?.board);
   if (options?.everySport) return [...source.sports];
+  if (source.championOnly) {
+    return season === "all"
+      ? [...source.sports]
+      : source.sports.filter((sport) => sport.season === season);
+  }
   return sportsForYears(years, season, overrides, source);
 }

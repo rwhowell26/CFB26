@@ -14,6 +14,7 @@ import {
 import { NcaaSchoolPicker, type NcaaPickerTarget } from "@/components/NcaaSchoolPicker";
 import { TeamLogo } from "@/components/TeamLogo";
 import {
+  NCAA_ACC_BOARD,
   NCAA_BIG12_BOARD,
   NCAA_BIGTEN_BOARD,
   NCAA_NATIONAL_BOARD,
@@ -41,6 +42,7 @@ import {
   sportsForView,
   titleCell,
   titleLeaders,
+  toggleChampionNames,
   totalTitles,
   type NcaaBoard,
   type NcaaFieldOverrides,
@@ -785,9 +787,11 @@ export function NcaaBoardView({
   const [chartReady, setChartReady] = useState(false);
   const decade = decadeById(decadeId, board);
   const selectedSport = sportById(selectedSportId ?? "", board);
+  const championOnly = board.championOnly;
   const contention = useMemo(
-    () => contentionSchools(selectedSportId, overrides, fields, new Date(), board),
-    [selectedSportId, overrides, fields, board],
+    () =>
+      championOnly ? [] : contentionSchools(selectedSportId, overrides, fields, new Date(), board),
+    [championOnly, selectedSportId, overrides, fields, board],
   );
   const contentionIds = useMemo(
     () => new Set(contention.map((school) => school.id)),
@@ -1206,7 +1210,15 @@ export function NcaaBoardView({
               board.nextPostseason,
             ) ?? ""
           }
+          mode={championOnly ? "champion" : "field"}
           onPick={(name) => {
+            if (championOnly) {
+              const current = championNames(picker.sport.id, picker.year, overrides, fields, board);
+              setChampion(picker.sport.id, picker.year, toggleChampionNames(current, name));
+              const school = schoolByName(name);
+              if (school) setFocusedId(school.id);
+              return;
+            }
             setChampion(picker.sport.id, picker.year, name);
             const school = schoolByName(name);
             if (school) setFocusedId(school.id);
@@ -1233,6 +1245,11 @@ export function NcaaBoardView({
 export function NcaaNationalTab() {
   const memory = useNcaaNational();
   return <NcaaBoardView board={NCAA_NATIONAL_BOARD} memory={memory} />;
+}
+
+export function NcaaAccTab() {
+  const memory = useNcaaStoredBoard("cfb26-ncaa-acc-v1", NCAA_ACC_BOARD);
+  return <NcaaBoardView key="acc" board={NCAA_ACC_BOARD} memory={memory} />;
 }
 
 export function NcaaSecTab() {

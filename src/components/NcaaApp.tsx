@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  NcaaAccTab,
   NcaaBig12Tab,
   NcaaBigTenTab,
   NcaaNationalTab,
@@ -9,6 +10,7 @@ import {
 } from "@/components/NcaaNationalTab";
 import { NcaaRivalriesTab } from "@/components/NcaaRivalriesTab";
 import {
+  NCAA_ACC_BOARD,
   NCAA_BIG12_BOARD,
   NCAA_BIGTEN_BOARD,
   NCAA_NATIONAL_BOARD,
@@ -41,10 +43,11 @@ function SheetStub({
   );
 }
 
-const BOARD_PAGES: NcaaPageId[] = ["national", "sec", "big12", "bigten", "rivalries"];
+const BOARD_PAGES: NcaaPageId[] = ["national", "acc", "sec", "big12", "bigten", "rivalries"];
 
 function boardForPage(page: NcaaPageId): NcaaBoard | null {
   if (page === "national") return NCAA_NATIONAL_BOARD;
+  if (page === "acc") return NCAA_ACC_BOARD;
   if (page === "sec") return NCAA_SEC_BOARD;
   if (page === "big12") return NCAA_BIG12_BOARD;
   if (page === "bigten") return NCAA_BIGTEN_BOARD;
@@ -55,12 +58,15 @@ export function NcaaApp() {
   const [page, setPage] = useState<NcaaPageId>("national");
   const { overrides } = useNcaaNational();
   const { overrides: secOverrides } = useNcaaSec();
+  const { overrides: accOverrides } = useNcaaStoredBoard("cfb26-ncaa-acc-v1", NCAA_ACC_BOARD);
   const { overrides: big12Overrides } = useNcaaStoredBoard("cfb26-ncaa-big12-v1", NCAA_BIG12_BOARD);
   const { overrides: bigtenOverrides } = useNcaaStoredBoard("cfb26-ncaa-bigten-v1", NCAA_BIGTEN_BOARD);
   const board = boardForPage(page);
   const boardLayout = BOARD_PAGES.includes(page);
   const crowns =
-    page === "sec"
+    page === "acc"
+      ? totalTitles(accOverrides, null, NCAA_ACC_BOARD)
+      : page === "sec"
       ? totalTitles(secOverrides, null, NCAA_SEC_BOARD)
       : page === "big12"
         ? totalTitles(big12Overrides, null, NCAA_BIG12_BOARD)
@@ -113,11 +119,7 @@ export function NcaaApp() {
           copy="The three-sport year-by-year board from the spreadsheet."
         />
       ) : page === "acc" ? (
-        <SheetStub
-          kicker="Conference titles"
-          title="ACC"
-          copy="Atlantic Coast Conference championships, same decade layout as National."
-        />
+        <NcaaAccTab />
       ) : page === "sec" ? (
         <NcaaSecTab />
       ) : page === "big12" ? (

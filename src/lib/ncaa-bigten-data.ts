@@ -721,7 +721,6 @@ export const NCAA_BIGTEN_DATA: NcaaNationalFile = {
       "2023-24": "Indiana",
       "2024-25": "Ohio State",
       "2025-26": "UCLA",
-      "2026-27": "Indiana"
     },
     "Soccer": {
       "1994-95": "Wisconsin",
@@ -754,7 +753,6 @@ export const NCAA_BIGTEN_DATA: NcaaNationalFile = {
       "2023-24": "Iowa",
       "2024-25": "UCLA",
       "2025-26": "Washington",
-      "2026-27": "Purdue"
     },
     "M Lacrosse": {
       "2014-15": "Johns Hopkins",
@@ -810,7 +808,13 @@ export const NCAA_BIGTEN_DATA: NcaaNationalFile = {
     "Indoor T&F": {
       "2026-27": "2027-02-27"
     },
+    "W Indoor T&F": {
+      "2026-27": "2027-02-27"
+    },
     "Outdoor T&F": {
+      "2026-27": "2027-05-15"
+    },
+    "W Outdoor T&F": {
       "2026-27": "2027-05-15"
     },
     "Swimming/Diving": {

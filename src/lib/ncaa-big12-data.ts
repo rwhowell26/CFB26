@@ -189,7 +189,6 @@ export const NCAA_BIG12_DATA: NcaaNationalFile = {
       "2023-24": "Oklahoma State",
       "2024-25": "BYU",
       "2025-26": "Oklahoma State",
-      "2026-27": "Colorado"
     },
     "W Cross Country": {
       "1996-97": "Colorado",
@@ -222,7 +221,6 @@ export const NCAA_BIG12_DATA: NcaaNationalFile = {
       "2023-24": "BYU",
       "2024-25": "BYU",
       "2025-26": "BYU",
-      "2026-27": "BYU"
     },
     "Equestrian": {
       "2008-09": "Oklahoma State",
@@ -389,7 +387,6 @@ export const NCAA_BIG12_DATA: NcaaNationalFile = {
       "2023-24": "Texas",
       "2024-25": "Kansas",
       "2025-26": "BYU",
-      "2026-27": "BYU"
     },
     "Softball": {
       "1995-96": "Oklahoma",
@@ -706,7 +703,6 @@ export const NCAA_BIG12_DATA: NcaaNationalFile = {
       "2023-24": "Texas",
       "2024-25": "Arizona State",
       "2025-26": "Arizona State",
-      "2026-27": "BYU"
     },
     "Wrestling": {
       "1996-97": "Oklahoma State",
@@ -765,7 +761,6 @@ export const NCAA_BIG12_DATA: NcaaNationalFile = {
       "2023-24": "Texas",
       "2024-25": "Arizona State",
       "2025-26": "Texas Tech",
-      "2026-27": "Utah",
       "2011-12": "Oklahoma State",
       "2012-13": "Kansas State/Oklahoma",
       "2013-14": "Baylor",
