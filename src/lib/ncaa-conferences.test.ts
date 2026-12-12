@@ -23,6 +23,7 @@ import {
   totalTitles,
 } from "./ncaa-championships";
 import { addFieldTeam } from "./ncaa-fields";
+import { conferencePickerPool } from "./ncaa-conference-members";
 import { schoolByName } from "./ncaa-schools";
 
 test("NCAA inner tabs keep Big 3 as a stub and build ACC with the other conference boards", () => {
@@ -158,6 +159,15 @@ test("each conference keeps its own championship sport list", () => {
   assert.equal(accView.length, NCAA_ACC_SPORTS.length);
   const b10View = sportsForView(NCAA_BIGTEN_BOARD.years, "all", null, { board: NCAA_BIGTEN_BOARD });
   assert.equal(b10View.length, NCAA_BIGTEN_SPORTS.length);
+});
+
+test("conference champion pickers use ever-member pools; National does not", () => {
+  assert.ok(conferencePickerPool("acc"));
+  assert.ok(conferencePickerPool("sec"));
+  assert.ok(conferencePickerPool("big12"));
+  assert.ok(conferencePickerPool("bigten"));
+  assert.equal(conferencePickerPool("national"), undefined);
+  assert.equal(conferencePickerPool("eggbowl"), undefined);
 });
 
 test("conference boards ignore in-contention fields and leave current-year football empty", () => {
