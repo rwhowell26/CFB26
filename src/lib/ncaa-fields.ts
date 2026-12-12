@@ -92,7 +92,6 @@ export const NCAA_ACC_NEXT_POSTSEASON: Record<string, Record<string, string>> = 
   "M Tennis": { "2026-27": "2027-04-24" },
   "W Tennis": { "2026-27": "2027-04-24" },
   "M Fencing": { "2026-27": "2027-03-22" },
-  "W Fencing": { "2026-27": "2027-03-22" },
   "M Golf": { "2026-27": "2027-04-25" },
   "W Golf": { "2026-27": "2027-04-18" },
   "W Gymnastics": { "2026-27": "2027-03-21" },

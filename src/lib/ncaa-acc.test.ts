@@ -13,14 +13,22 @@ import {
   toggleChampionNames,
   totalTitles,
 } from "./ncaa-championships";
+import { NCAA_ACC_DATA } from "./ncaa-acc-data";
+import { NCAA_ACC_NEXT_POSTSEASON } from "./ncaa-fields";
 import { schoolByName } from "./ncaa-schools";
 
-test("ACC board has 28 spreadsheet sports and 8 decades", () => {
-  assert.equal(NCAA_ACC_SPORTS.length, 28);
+test("ACC board has 27 spreadsheet sports and 8 decades", () => {
+  assert.equal(NCAA_ACC_SPORTS.length, 27);
   assert.equal(NCAA_ACC_SPORTS.at(-1)?.id, "Wrestling");
   assert.ok(NCAA_ACC_SPORTS.some((sport) => sport.id === "W Outdoor T&F"));
   assert.ok(NCAA_ACC_SPORTS.some((sport) => sport.id === "M Fencing"));
+  assert.ok(!NCAA_ACC_SPORTS.some((sport) => sport.id === "W Fencing"));
   assert.ok(NCAA_ACC_SPORTS.some((sport) => sport.id === "Field Hockey"));
+  assert.equal(NCAA_ACC_DATA.titles["W Fencing"], undefined);
+  assert.equal(NCAA_ACC_DATA.upcoming["W Fencing"], undefined);
+  assert.equal(NCAA_ACC_NEXT_POSTSEASON["W Fencing"], undefined);
+  assert.ok(NCAA_ACC_DATA.titles["M Fencing"]);
+  assert.ok(NCAA_ACC_NEXT_POSTSEASON["M Fencing"]);
   assert.equal(NCAA_ACC_BOARD.decades.length, 8);
   assert.equal(NCAA_ACC_BOARD.decades[0]?.label, "2020s");
   assert.equal(NCAA_ACC_BOARD.decades.at(-1)?.label, "1950s");

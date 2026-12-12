@@ -143,11 +143,13 @@ test("conference boards do not share National's Stanford 141 count", () => {
 
 test("each conference keeps its own championship sport list", () => {
   assert.equal(NCAA_SPORTS.length, 40);
-  assert.equal(NCAA_ACC_SPORTS.length, 28);
+  assert.equal(NCAA_ACC_SPORTS.length, 27);
   assert.equal(NCAA_SEC_SPORTS.length, 21);
   assert.equal(NCAA_BIG12_SPORTS.length, 25);
   assert.equal(NCAA_BIGTEN_SPORTS.length, 28);
   assert.ok(NCAA_ACC_SPORTS.some((sport) => sport.id === "M Fencing"));
+  assert.ok(!NCAA_ACC_SPORTS.some((sport) => sport.id === "W Fencing"));
+  assert.ok(NCAA_SPORTS.some((sport) => sport.id === "W Fencing"));
   assert.ok(NCAA_ACC_SPORTS.some((sport) => sport.id === "Field Hockey"));
   assert.ok(!NCAA_SEC_SPORTS.some((sport) => sport.id === "M Fencing"));
   assert.ok(NCAA_SEC_SPORTS.some((sport) => sport.id === "Equestrian"));
