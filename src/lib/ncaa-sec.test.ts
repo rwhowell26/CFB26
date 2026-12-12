@@ -4,7 +4,6 @@ import {
   NCAA_SEC_BOARD,
   NCAA_SEC_SPORTS,
   applyTitleOverride,
-  compareAcademicYears,
   currentAcademicYear,
   decadeById,
   latestChampions,
@@ -12,7 +11,6 @@ import {
   schoolTitleCount,
   schoolTitlesBySport,
   sportHasDataInDecade,
-  sportsForDecade,
   sportsForView,
   titleCell,
   titleLeaders,
@@ -33,75 +31,39 @@ test("SEC board has 21 sports and 10 decades from the spreadsheet", () => {
   assert.equal(NCAA_SEC_BOARD.years.includes("2009-2010"), false);
 });
 
-test("2025-26 SEC champions match the spreadsheet", () => {
-  const football = titleCell("Football", "2025-26", null, null, NCAA_SEC_BOARD);
-  assert.equal(football.kind, "champions");
-  if (football.kind === "champions") {
-    assert.deepEqual(football.names, ["Georgia"]);
-    assert.equal(football.schools[0]?.id, "61");
+test("every SEC champion cell is empty so Reed can fill the board by hand", () => {
+  for (const sport of NCAA_SEC_SPORTS) {
+    for (const year of NCAA_SEC_BOARD.years) {
+      const cell = titleCell(sport.id, year, null, null, NCAA_SEC_BOARD);
+      assert.notEqual(cell.kind, "champions", `${sport.id} ${year}`);
+    }
   }
-  const basketball = titleCell("Basketball", "2025-26", null, null, NCAA_SEC_BOARD);
-  assert.equal(basketball.kind, "champions");
-  if (basketball.kind === "champions") {
-    assert.deepEqual(basketball.names, ["Arkansas"]);
-  }
-  const wbb = titleCell("W Basketball", "2025-26", null, null, NCAA_SEC_BOARD);
-  assert.equal(wbb.kind, "champions");
-  if (wbb.kind === "champions") {
-    assert.deepEqual(wbb.names, ["Texas"]);
-  }
-  const eq = titleCell("Equestrian", "2025-26", null, null, NCAA_SEC_BOARD);
-  assert.equal(eq.kind, "champions");
-  if (eq.kind === "champions") {
-    assert.deepEqual(eq.names, ["Texas A&M"]);
-  }
+  assert.equal(titleCell("Football", "2025-26", null, null, NCAA_SEC_BOARD).kind, "empty");
+  assert.equal(titleCell("Basketball", "2025-26", null, null, NCAA_SEC_BOARD).kind, "empty");
+  assert.equal(titleCell("W Basketball", "2025-26", null, null, NCAA_SEC_BOARD).kind, "empty");
+  assert.equal(titleCell("Equestrian", "2025-26", null, null, NCAA_SEC_BOARD).kind, "empty");
+  assert.equal(titleCell("M Tennis", "1950-51", null, null, NCAA_SEC_BOARD).kind, "empty");
 });
 
-test("Florida leads the SEC all-time count from the conference grid", () => {
-  const leaders = titleLeaders(null, 8, null, null, NCAA_SEC_BOARD);
-  assert.equal(leaders[0]?.name, "Florida");
-  assert.equal(leaders[0]?.titles, 241);
-  assert.equal(leaders[0]?.rank, 1);
-  assert.equal(leaders[1]?.name, "Georgia");
-  assert.equal(leaders[1]?.titles, 146);
-  assert.equal(leaders[2]?.name, "Tennessee");
-  assert.equal(leaders[2]?.titles, 133);
-  assert.equal(leaders[3]?.name, "LSU");
-  assert.equal(leaders[3]?.titles, 129);
-  assert.equal(schoolTitleCount(schoolByName("Florida")?.id ?? "", null, null, NCAA_SEC_BOARD), 241);
-  assert.equal(totalTitles(null, null, NCAA_SEC_BOARD), 1196);
+test("SEC all-time counts start at zero until Reed picks champions", () => {
+  assert.deepEqual(titleLeaders(null, 8, null, null, NCAA_SEC_BOARD), []);
+  assert.equal(schoolTitleCount(schoolByName("Florida")?.id ?? "", null, null, NCAA_SEC_BOARD), 0);
+  assert.equal(totalTitles(null, null, NCAA_SEC_BOARD), 0);
+  assert.equal(schoolCountWithTitles(null, null, NCAA_SEC_BOARD), 0);
 });
 
-test("SEC all-time list is the full conference grid", () => {
-  const all = titleLeaders(null, null, null, null, NCAA_SEC_BOARD);
-  assert.equal(schoolCountWithTitles(null, null, NCAA_SEC_BOARD), all.length);
-  assert.ok(all.length >= 16);
-  const byName = new Map(all.map((row) => [row.name, row]));
-  assert.equal(byName.get("Alabama")?.titles, 105);
-  assert.equal(byName.get("Arkansas")?.titles, 103);
-  assert.equal(byName.get("Mississippi State")?.titles, 30);
-  assert.equal(byName.get("Texas A&M")?.titles, 21);
-  assert.equal(byName.get("Georgia Tech")?.titles, 19);
-  assert.equal(byName.get("Oklahoma")?.titles, 1);
-  assert.ok(!byName.has("Stanford"));
+test("Tennesssee spreadsheet typo still maps to Tennessee", () => {
+  assert.equal(schoolByName("Tennesssee")?.id, schoolByName("Tennessee")?.id);
 });
 
-test("Tennesssee spreadsheet typo counts as Tennessee", () => {
-  const cell = titleCell("M Tennis", "1950-51", null, null, NCAA_SEC_BOARD);
-  assert.equal(cell.kind, "champions");
-  if (cell.kind === "champions") {
-    assert.deepEqual(cell.names, ["Tennesssee", "Tulane"]);
-    assert.equal(cell.schools[0]?.id, schoolByName("Tennessee")?.id);
-  }
-});
-
-test("1930s SEC board only shows sports that existed then", () => {
+test("1930s SEC board still lists every conference sport for Reed to fill", () => {
   const founding = decadeById("1929", NCAA_SEC_BOARD);
-  const sports = sportsForDecade(founding, "all", null, NCAA_SEC_BOARD);
+  const sports = sportsForView(founding.years, "all", null, { board: NCAA_SEC_BOARD });
+  assert.equal(sports.length, NCAA_SEC_SPORTS.length);
   assert.ok(sports.some((sport) => sport.id === "Football"));
-  assert.ok(sports.some((sport) => sport.id === "Basketball"));
+  assert.ok(sports.some((sport) => sport.id === "Equestrian"));
+  assert.equal(sportHasDataInDecade("Football", founding, null, NCAA_SEC_BOARD), false);
   assert.equal(sportHasDataInDecade("Equestrian", founding, null, NCAA_SEC_BOARD), false);
-  assert.equal(sportHasDataInDecade("Soccer", founding, null, NCAA_SEC_BOARD), false);
 });
 
 test("every-sport SEC view lists all 21 sports", () => {
@@ -147,25 +109,17 @@ test("December 2026 SEC latest strip waits until winter championships are close"
   assert.ok(february.some((item) => item.sport.id === "Gymnastics" && item.cell.kind === "upcoming"));
 });
 
-test("SEC school titles are grouped by conference sport", () => {
+test("SEC school titles stay empty until Reed picks champions", () => {
   const florida = schoolByName("Florida");
   assert.ok(florida);
   const groups = schoolTitlesBySport(florida.id, null, NCAA_SEC_BOARD);
-  const total = groups.reduce((sum, group) => sum + group.years.length, 0);
-  assert.equal(total, 241);
-  assert.equal(total, schoolTitleCount(florida.id, null, null, NCAA_SEC_BOARD));
-  assert.ok(groups.some((group) => group.sport.id === "Gymnastics"));
-  assert.ok(groups.some((group) => group.sport.id === "Swimming/Diving"));
-  const sportOrder = groups.map((group) => group.sport.id);
-  const expectedOrder = NCAA_SEC_SPORTS.filter((sport) => sportOrder.includes(sport.id)).map(
-    (sport) => sport.id,
-  );
-  assert.deepEqual(sportOrder, expectedOrder);
-  for (const group of groups) {
-    for (let index = 1; index < group.years.length; index += 1) {
-      assert.ok(compareAcademicYears(group.years[index - 1] ?? "", group.years[index] ?? "") > 0);
-    }
-  }
+  assert.deepEqual(groups, []);
+  assert.equal(schoolTitleCount(florida.id, null, null, NCAA_SEC_BOARD), 0);
+  const added = applyTitleOverride({}, "Football", "2024-25", "Florida", NCAA_SEC_BOARD);
+  const filled = schoolTitlesBySport(florida.id, added, NCAA_SEC_BOARD);
+  assert.equal(filled.length, 1);
+  assert.equal(filled[0]?.sport.id, "Football");
+  assert.deepEqual(filled[0]?.years, ["2024-25"]);
 });
 
 test("SEC champion overrides update school counts", () => {
