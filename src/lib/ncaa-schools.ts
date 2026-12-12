@@ -273,16 +273,16 @@ export function schoolByName(name: string | null | undefined): NcaaSchool | null
   return SCHOOLS_BY_NAME.get(normalizeSchoolName(name)) ?? null;
 }
 
-export function searchSchools(query: string): NcaaSchool[] {
+export function searchSchools(query: string, pool: readonly NcaaSchool[] = NCAA_SCHOOLS): NcaaSchool[] {
   const needle = normalizeSchoolName(query);
   const list = needle
-    ? NCAA_SCHOOLS.filter((item) => {
+    ? pool.filter((item) => {
         if (normalizeSchoolName(item.name).includes(needle)) return true;
         if (normalizeSchoolName(item.shortName).includes(needle)) return true;
         if (normalizeSchoolName(item.abbreviation).includes(needle)) return true;
         return item.aliases.some((alias) => normalizeSchoolName(alias).includes(needle));
       })
-    : NCAA_SCHOOLS;
+    : pool;
   return [...list].sort((left, right) => left.name.localeCompare(right.name));
 }
 

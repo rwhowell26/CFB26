@@ -27,6 +27,8 @@ type Props = {
   seededDate?: string;
   /** Conference boards pick champion(s) only; National keeps the contention field. */
   mode?: "field" | "champion";
+  /** Limit search to these schools. National / Rivalries omit this. */
+  pool?: readonly NcaaSchool[];
   onPick: (name: string) => void;
   onClear: () => void;
   onRestore: () => void;
@@ -44,6 +46,7 @@ export function NcaaSchoolPicker({
   originalRaw,
   seededDate,
   mode = "field",
+  pool,
   onPick,
   onClear,
   onRestore,
@@ -69,7 +72,7 @@ export function NcaaSchoolPicker({
   const fallbackDate = seededDate ?? nextPostseasonDate(target.sport.id, target.year) ?? "";
   const dateValue = field.nextDate || fallbackDate;
   const championOnly = mode === "champion";
-  const schools = useMemo(() => searchSchools(query), [query]);
+  const schools = useMemo(() => searchSchools(query, pool), [query, pool]);
   const remainingSchools = useMemo(
     () => field.remaining.map((name) => schoolByName(name)).filter((school): school is NcaaSchool => Boolean(school)),
     [field.remaining],
@@ -242,7 +245,13 @@ export function NcaaSchoolPicker({
           <input
             ref={searchRef}
             type="search"
-            placeholder={championOnly ? "Search for a champion" : "Add a school to the field"}
+            placeholder={
+              championOnly
+                ? pool
+                  ? "Search conference members"
+                  : "Search for a champion"
+                : "Add a school to the field"
+            }
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />

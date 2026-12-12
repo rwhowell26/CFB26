@@ -57,7 +57,8 @@ import { fieldSlot } from "@/lib/ncaa-fields";
 import { useNcaaStoredBoard } from "@/lib/ncaa-board-storage";
 import { useNcaaNational } from "@/lib/ncaa-national-storage";
 import { useNcaaSec } from "@/lib/ncaa-sec-storage";
-import { schoolById, schoolByName, type NcaaSchool } from "@/lib/ncaa-schools";
+import { conferencePickerPool } from "@/lib/ncaa-conference-members";
+import { schoolById, type NcaaSchool } from "@/lib/ncaa-schools";
 import { teamFillColors } from "@/lib/team-colors";
 
 function championNames(
@@ -788,6 +789,7 @@ export function NcaaBoardView({
   const decade = decadeById(decadeId, board);
   const selectedSport = sportById(selectedSportId ?? "", board);
   const championOnly = board.championOnly;
+  const pickerPool = useMemo(() => conferencePickerPool(board.id), [board.id]);
   const contention = useMemo(
     () =>
       championOnly ? [] : contentionSchools(selectedSportId, overrides, fields, new Date(), board),
@@ -1211,17 +1213,15 @@ export function NcaaBoardView({
             ) ?? ""
           }
           mode={championOnly ? "champion" : "field"}
+          pool={pickerPool}
           onPick={(name) => {
+            // Champion pick must not open the school titles panel; keep the all-time list.
             if (championOnly) {
               const current = championNames(picker.sport.id, picker.year, overrides, fields, board);
               setChampion(picker.sport.id, picker.year, toggleChampionNames(current, name));
-              const school = schoolByName(name);
-              if (school) setFocusedId(school.id);
               return;
             }
             setChampion(picker.sport.id, picker.year, name);
-            const school = schoolByName(name);
-            if (school) setFocusedId(school.id);
             setPicker(null);
           }}
           onClear={() => {
