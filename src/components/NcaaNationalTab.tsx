@@ -26,6 +26,7 @@ import {
   decadeForYear,
   formatUpcomingDate,
   formatYearLabel,
+  isAddingChampion,
   isDecadeStartYear,
   isFutureAcademicYear,
   isTitleOverridden,
@@ -1218,7 +1219,9 @@ export function NcaaBoardView({
             // Champion pick must not open the school titles panel; keep the all-time list.
             if (championOnly) {
               const current = championNames(picker.sport.id, picker.year, overrides, fields, board);
+              const adding = isAddingChampion(current, name);
               setChampion(picker.sport.id, picker.year, toggleChampionNames(current, name));
+              if (adding) setPicker(null);
               return;
             }
             setChampion(picker.sport.id, picker.year, name);

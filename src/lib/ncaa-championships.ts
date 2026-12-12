@@ -581,14 +581,21 @@ export function splitChampionNames(value: string): string[] {
     .filter(Boolean);
 }
 
+/** True when this pick adds a champion rather than removing one. */
+export function isAddingChampion(current: readonly string[], name: string): boolean {
+  const trimmed = name.trim();
+  if (!trimmed) return false;
+  const needle = trimmed.toLowerCase();
+  return !current.some((item) => item.toLowerCase() === needle);
+}
+
 /** Add or remove a co-champion. Conference cells can hold more than one school. */
 export function toggleChampionNames(current: readonly string[], name: string): string {
   const trimmed = name.trim();
   if (!trimmed) return current.join("/");
-  const needle = trimmed.toLowerCase();
-  const next = current.some((item) => item.toLowerCase() === needle)
-    ? current.filter((item) => item.toLowerCase() !== needle)
-    : [...current, trimmed];
+  const next = isAddingChampion(current, trimmed)
+    ? [...current, trimmed]
+    : current.filter((item) => item.toLowerCase() !== trimmed.toLowerCase());
   return next.join("/");
 }
 
