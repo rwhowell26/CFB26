@@ -175,7 +175,6 @@ export const NCAA_ACC_SPORTS: NcaaSport[] = [
   { id: "M Cross Country", label: "M Cross Country", shortLabel: "M XC", season: "fall" },
   { id: "W Cross Country", label: "W Cross Country", shortLabel: "W XC", season: "fall" },
   { id: "M Fencing", label: "M Fencing", shortLabel: "M Fen", season: "winter" },
-  { id: "W Fencing", label: "W Fencing", shortLabel: "W Fen", season: "winter" },
   { id: "Field Hockey", label: "Field Hockey", shortLabel: "FH", season: "fall" },
   { id: "M Golf", label: "M Golf", shortLabel: "M Glf", season: "spring" },
   { id: "W Golf", label: "W Golf", shortLabel: "W Glf", season: "spring" },
