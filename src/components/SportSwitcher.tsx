@@ -49,6 +49,15 @@ export function SportSwitcher({ sport, onChange }: Props) {
         >
           NCAA
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={sport === "dynasty"}
+          className={sport === "dynasty" ? "active" : ""}
+          onClick={() => onChange("dynasty")}
+        >
+          Dynasty
+        </button>
       </div>
     </div>
   );

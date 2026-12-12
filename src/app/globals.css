@@ -2416,8 +2416,8 @@ input[type="password"],
 .sport-slider {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  width: min(52rem, 100%);
+  grid-template-columns: repeat(5, 1fr);
+  width: min(64rem, 100%);
   margin: 0 auto;
   padding: 0.18rem;
   border: 1px solid var(--line);
@@ -2431,7 +2431,7 @@ input[type="password"],
   top: 0.18rem;
   bottom: 0.18rem;
   left: 0.18rem;
-  width: calc((100% - 0.36rem) / 4);
+  width: calc((100% - 0.36rem) / 5);
   border-radius: 999px;
   background: var(--turf-deep);
   transition: transform 180ms ease;
@@ -2449,6 +2449,11 @@ input[type="password"],
 .sport-slider.sport-ncaa .sport-slider-pill {
   transform: translateX(300%);
   background: #0b1f44;
+}
+
+.sport-slider.sport-dynasty .sport-slider-pill {
+  transform: translateX(400%);
+  background: #3d2a14;
 }
 
 .sport-slider button {
@@ -6693,5 +6698,415 @@ button.ncaa-cell:hover,
   .ncaa-grid-corner {
     font-size: 0.78rem;
     padding: 0.35rem 0.35rem;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.dynasty {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.dynasty-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.dynasty-head .brand {
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+}
+
+.dynasty-file {
+  display: none;
+}
+
+.dynasty-identity,
+.dynasty-ledger {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.7rem 0.85rem;
+  align-items: end;
+}
+
+.dynasty-field {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.dynasty-field input,
+.dynasty-field select,
+.dynasty-notes textarea,
+.dynasty-keepers input,
+.dynasty-keepers select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: #fffef9;
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 0.55rem 0.7rem;
+  font-size: 1rem;
+  letter-spacing: 0;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.dynasty-week {
+  display: flex;
+  gap: 0.8rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.dynasty-week-copy {
+  flex: 1;
+  min-width: min(100%, 16rem);
+}
+
+.dynasty-kicker {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+  margin: 0;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 0.95;
+}
+
+.dynasty-jump select {
+  margin-top: 0.35rem;
+  min-width: 0;
+  width: min(16rem, 100%);
+  border: 1px solid var(--line);
+  background: #fffef9;
+  border-radius: 12px;
+  padding: 0.4rem 0.6rem;
+  font-size: 1rem;
+}
+
+.dynasty-phase {
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  max-width: 42rem;
+}
+
+.dynasty-confirm {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+}
+
+.dynasty-confirm p {
+  margin: 0;
+  max-width: 16rem;
+}
+
+.dynasty-brief {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.dynasty-brief li {
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid transparent;
+}
+
+.dynasty-brief .now {
+  background: rgba(143, 45, 45, 0.1);
+  border-color: rgba(143, 45, 45, 0.22);
+}
+
+.dynasty-brief .watch {
+  background: rgba(138, 75, 22, 0.1);
+  border-color: rgba(138, 75, 22, 0.2);
+}
+
+.dynasty-brief .clear {
+  background: rgba(31, 107, 69, 0.1);
+  border-color: rgba(31, 107, 69, 0.2);
+}
+
+.dynasty-readout {
+  margin: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.dynasty-readout span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.dynasty-readout strong {
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.7rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.dynasty-readout.is-warn strong {
+  color: var(--loss);
+}
+
+.dynasty-log {
+  justify-self: start;
+}
+
+.dynasty-game {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  align-items: end;
+}
+
+.dynasty-game .dynasty-field {
+  flex: 1 1 8rem;
+}
+
+.dynasty-results {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.dynasty-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: end;
+  margin-bottom: 0.4rem;
+}
+
+.dynasty-add .dynasty-field {
+  flex: 1 1 8rem;
+}
+
+.dynasty-add .dynasty-field:first-child {
+  flex: 2 1 14rem;
+}
+
+.dynasty-empty {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+}
+
+.dynasty-board,
+.dynasty-keepers,
+.dynasty-goals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dynasty-row {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.dynasty-row.is-lost {
+  opacity: 0.55;
+}
+
+.dynasty-row.is-hard {
+  background: rgba(31, 107, 69, 0.06);
+  margin: 0 -0.4rem;
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
+  border-radius: 12px;
+}
+
+.dynasty-row-main,
+.dynasty-keepers li,
+.dynasty-goals li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.dynasty-stars {
+  color: #8a6a1f;
+  font-weight: 700;
+}
+
+.dynasty-name {
+  font-size: 1.05rem;
+}
+
+.dynasty-row-main select {
+  width: auto;
+  min-width: 4.5rem;
+  border: 1px solid var(--line);
+  background: #fffef9;
+  border-radius: 999px;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.95rem;
+}
+
+.dynasty-chip {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fffef9;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.dynasty-row-main select.dynasty-stage {
+  width: auto;
+  min-width: 6.2rem;
+  color: #f4fff7;
+  background: var(--turf-deep);
+  border-color: var(--turf-deep);
+  font-weight: 600;
+}
+
+.dynasty-row.is-top5 .dynasty-row-main select.dynasty-stage,
+.dynasty-row.is-top3 .dynasty-row-main select.dynasty-stage {
+  background: #8a5a16;
+  border-color: #8a5a16;
+}
+
+.dynasty-row.is-verbal .dynasty-row-main select.dynasty-stage {
+  background: #8a6a1f;
+  border-color: #8a6a1f;
+}
+
+.dynasty-row.is-lost .dynasty-row-main select.dynasty-stage {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+
+.dynasty-goals input:not([type="checkbox"]) {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 1rem;
+  padding: 0.2rem 0;
+}
+
+.dynasty-chip.on {
+  background: var(--turf);
+  border-color: var(--turf);
+  color: #f4fff7;
+}
+
+.dynasty-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.dynasty-nil {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.dynasty-nil.is-below-floor,
+.dynasty-nil.is-over-cap,
+.dynasty-nil.is-under {
+  color: var(--warn);
+}
+
+.dynasty-nil.is-bonus {
+  color: var(--turf-deep);
+}
+
+.dynasty-fold summary {
+  cursor: pointer;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.4rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.dynasty-fold[open] summary {
+  margin-bottom: 0.8rem;
+}
+
+.dynasty-keepers li,
+.dynasty-goals li {
+  padding: 0.45rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.dynasty-keepers li input,
+.dynasty-keepers li select {
+  flex: 1 1 7rem;
+}
+
+.dynasty-goals label {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  flex: 1;
+}
+
+.dynasty-goals .is-done {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.dynasty-notes {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.dynasty-notes span {
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: 1.4rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 720px) {
+  .dynasty-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sport-slider button {
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+    font-size: 0.72rem;
   }
 }
