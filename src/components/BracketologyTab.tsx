@@ -8,11 +8,12 @@ import {
   bestTeamByConference,
   comparedTeamIds,
   draftSCurve,
+  isRailFieldSlot,
   liveReserveCounts,
   playInCap,
+  railRankLabel,
   recommendNewTeams,
   remainingAutoBidIds,
-  railRankLabel,
   seedWorkingPool,
   snapshotFromAssignment,
   spotForTeam,
@@ -118,7 +119,7 @@ function ScrubFieldRail({
 }) {
   const railRef = useRef<HTMLOListElement>(null);
   const current = new Set(currentIds);
-  const filledCount = fieldSlots.slice(0, FIELD_SIZE).filter(Boolean).length;
+  const filledCount = fieldSlots.filter((id, index) => id && isRailFieldSlot(index)).length;
   useEffect(() => {
     railRef.current?.querySelector("[data-current='true']")?.scrollIntoView({
       block: "center",
@@ -158,7 +159,7 @@ function ScrubFieldRail({
               key={`${id}-${rank}`}
               team={team}
               rank={rank}
-              rankLabel={railRankLabel(index, spot)}
+              rankLabel={railRankLabel(index)}
               role={assignment.field.find((item) => item.teamId === id)?.role}
               playIn={spot.playIn}
               metrics={metricsFor(metrics, id)}

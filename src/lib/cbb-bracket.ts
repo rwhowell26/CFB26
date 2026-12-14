@@ -458,14 +458,32 @@ export function spotLabel(spot: CbbTeamSpot): string {
   return spot.playIn ? `${spot.seed}-seed · Play-in` : `${spot.seed}-seed`;
 }
 
-/** Compact left-rail mark: F4O / N4O while scrubbing, else the seed number. */
-export function railRankLabel(index: number, spot?: CbbTeamSpot | null): string {
-  const band = spot?.band ?? bandForRank(index + 1);
-  if (band === "first-four-out") return "F4O";
-  if (band === "next-four-out") return "N4O";
-  if (band === "out") return "·";
-  if (spot?.seed != null) return String(spot.seed);
-  if (index >= 0 && index < FIELD_SIZE) return String(seedForFieldIndex(index));
+/** At-large rows on the scrub rail, after which F4O / N4O sit before 13–16 seeds. */
+export function railAtLargeCut(atLargeSpots?: number): number {
+  if (atLargeSpots == null) return firstIndexForSeed(13);
+  return Math.max(0, Math.min(FIELD_SIZE, atLargeSpots));
+}
+
+/** True when this seed-list index is a 1–16 field row, not F4O/N4O. */
+export function isRailFieldSlot(index: number, atLargeSpots?: number): boolean {
+  const cut = railAtLargeCut(atLargeSpots);
+  if (index < cut) return true;
+  const fieldIndex = index - FIRST_FOUR_OUT - NEXT_FOUR_OUT;
+  return fieldIndex >= cut && fieldIndex < FIELD_SIZE;
+}
+
+/**
+ * Compact left-rail mark. F4O / N4O occupy their own rows after the at-large
+ * cut so 13-seeds keep their slots instead of being overwritten.
+ */
+export function railRankLabel(index: number, atLargeSpots?: number): string {
+  const cut = railAtLargeCut(atLargeSpots);
+  const bubble = FIRST_FOUR_OUT + NEXT_FOUR_OUT;
+  if (index < cut) return String(seedForFieldIndex(index));
+  if (index < cut + FIRST_FOUR_OUT) return "F4O";
+  if (index < cut + bubble) return "N4O";
+  const fieldIndex = index - bubble;
+  if (fieldIndex >= cut && fieldIndex < FIELD_SIZE) return String(seedForFieldIndex(fieldIndex));
   return "·";
 }
 

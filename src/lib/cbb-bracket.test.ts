@@ -5,12 +5,14 @@ import {
   bestTeamByConference,
   comparedTeamIds,
   fieldResultsForTeam,
+  firstIndexForSeed,
+  isRailFieldSlot,
   liveReserveCounts,
   markPlayIn,
   padAboveSlots,
+  railRankLabel,
   recommendNewTeams,
   remainingAutoBidIds,
-  railRankLabel,
   seedForFieldIndex,
   seedLinePlayInGames,
   seedLinePlayInTeams,
@@ -26,6 +28,9 @@ import { emptyMetrics } from "./cbb-metrics";
 import {
   COMPLETED_ABOVE,
   FIELD_SIZE,
+  FIRST_FOUR_OUT,
+  LOCK_SIZE,
+  NEXT_FOUR_OUT,
   PLAY_IN_GAMES,
   PLAY_IN_TEAMS,
   SEED_LINE_SPOTS,
@@ -818,21 +823,27 @@ test("spotFromRank shows seed and play-in as the seed list is built", () => {
   assert.equal(spotLabel(spotFromRank(77)), "First 4 out");
 });
 
-test("railRankLabel shows F4O and N4O instead of 14/15 seeds", () => {
+test("railRankLabel keeps 13-seeds and places F4O/N4O after the at-large cut", () => {
+  const cut = firstIndexForSeed(13);
+  assert.equal(cut, 54);
   assert.equal(railRankLabel(0), "1");
-  assert.equal(railRankLabel(FIELD_SIZE), "F4O");
-  assert.equal(railRankLabel(FIELD_SIZE + 3), "F4O");
-  assert.equal(railRankLabel(FIELD_SIZE + 4), "N4O");
-  assert.equal(
-    railRankLabel(60, { rank: 61, seed: 14, playIn: false, band: "first-four-out" }),
-    "F4O",
-  );
-  assert.equal(
-    railRankLabel(64, { rank: 65, seed: 15, playIn: false, band: "next-four-out" }),
-    "N4O",
-  );
-  assert.equal(
-    railRankLabel(10, { rank: 11, seed: 3, playIn: false, band: "field" }),
-    "3",
-  );
+  assert.equal(railRankLabel(cut - 1), "12");
+  assert.equal(railRankLabel(cut), "F4O");
+  assert.equal(railRankLabel(cut + FIRST_FOUR_OUT - 1), "F4O");
+  assert.equal(railRankLabel(cut + FIRST_FOUR_OUT), "N4O");
+  assert.equal(railRankLabel(cut + FIRST_FOUR_OUT + NEXT_FOUR_OUT - 1), "N4O");
+  assert.equal(railRankLabel(cut + FIRST_FOUR_OUT + NEXT_FOUR_OUT), "13");
+  assert.equal(railRankLabel(cut + FIRST_FOUR_OUT + NEXT_FOUR_OUT + 3), "13");
+  assert.equal(railRankLabel(cut + FIRST_FOUR_OUT + NEXT_FOUR_OUT + 4), "14");
+  assert.equal(railRankLabel(LOCK_SIZE - 1), "16");
+  assert.equal(railRankLabel(LOCK_SIZE), "·");
+  assert.equal(railRankLabel(FIELD_SIZE), "16");
+  assert.ok(isRailFieldSlot(cut - 1));
+  assert.equal(isRailFieldSlot(cut), false);
+  assert.equal(isRailFieldSlot(cut + 7), false);
+  assert.ok(isRailFieldSlot(cut + 8));
+  assert.ok(isRailFieldSlot(LOCK_SIZE - 1));
+  const midCut = 44;
+  assert.equal(railRankLabel(midCut, midCut), "F4O");
+  assert.equal(railRankLabel(midCut + 8, midCut), "11");
 });
