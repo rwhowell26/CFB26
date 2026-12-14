@@ -195,6 +195,19 @@ export function contentionRosterIds(
   return skip.size ? ids.filter((id) => !skip.has(id)) : ids;
 }
 
+/** Approved roster plus pending adds, so each conference list can host add/remove. */
+export function contentionListIds(rosterIds: readonly string[], moves: readonly ContentionMove[]): string[] {
+  const ids = [...rosterIds];
+  const seen = new Set(ids);
+  for (const move of moves) {
+    if (move.kind === "add" && !seen.has(move.teamId)) {
+      ids.push(move.teamId);
+      seen.add(move.teamId);
+    }
+  }
+  return ids;
+}
+
 export function compareAverage(left: number | null, right: number | null): number {
   if (left != null && right != null && left !== right) return left - right;
   if (left != null && right == null) return -1;

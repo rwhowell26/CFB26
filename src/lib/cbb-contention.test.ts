@@ -6,6 +6,7 @@ import {
   conferenceExpectedOneBid,
   conferenceLeaderAverages,
   contentionCandidates,
+  contentionListIds,
   contentionMoves,
   contentionRosterIds,
   fieldReasonLabel,
@@ -227,6 +228,17 @@ test("null approved roster has no pending moves; seed is the current criteria", 
 
 test("approved roster keeps pending drops until they are confirmed", () => {
   assert.deepEqual(contentionRosterIds(["keep", "add"], ["keep", "drop"]), ["keep", "drop"]);
+});
+
+test("conference lists include pending adds next to the approved roster", () => {
+  assert.deepEqual(
+    contentionListIds(["keep", "drop"], [
+      { teamId: "add", kind: "add", reasons: [] },
+      { teamId: "drop", kind: "drop", reasons: [] },
+      { teamId: "keep", kind: "add", reasons: [] },
+    ]),
+    ["keep", "drop", "add"],
+  );
 });
 
 test("new and eliminated teams become pending adds and drops", () => {
