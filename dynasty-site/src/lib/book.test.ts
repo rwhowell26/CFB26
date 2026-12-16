@@ -65,6 +65,26 @@ test("team colors come from the selected school", () => {
   assert.equal(teamPalette(null).primary, "#1f6b45");
 });
 
+test("team records add every season, not only the one on screen", () => {
+  const first = blankSeason(2027, "a");
+  const second = blankSeason(2028, "b");
+  first.games[0] = { ...first.games[0], opponentId: "201", opponent: "Oklahoma", result: "W" };
+  second.games[0] = { ...second.games[0], opponentId: "201", opponent: "Oklahoma", result: "L" };
+  const sec = recordBoard([first, second]).find((column) => column.conference === "SEC");
+  assert.equal(formatMark(sec ?? { wins: 0, losses: 0 }), "1-1");
+  assert.equal(sec?.schools[0]?.name, "Oklahoma");
+});
+
+test("next season closes the latest year even while an older one is open", () => {
+  const state = emptyDynasty();
+  const rolled = addBookSeason(state);
+  const lookingBack = { ...rolled, bookIndex: 0 };
+  const again = addBookSeason(lookingBack);
+  assert.equal(again.seasons.length, 3);
+  assert.equal(again.rosterHistory.at(-1)?.year, rolled.seasons.at(-1)?.year);
+  assert.equal(again.bookIndex, 2);
+});
+
 test("a score updates the record against that coach and that team", () => {
   const season = blankSeason(2027, "s");
   season.games[0] = applyScore(

@@ -387,7 +387,7 @@ export function teamIdForName(name: string): string {
 }
 
 export function addBookSeason(state: DynastyState): DynastyState {
-  const closed = state.seasons[state.bookIndex] ?? state.seasons[state.seasons.length - 1];
+  const closed = state.seasons[state.seasons.length - 1] ?? state.seasons[state.bookIndex];
   const year = closed?.year ?? FIRST_YEAR;
   const played = state.roster.filter((player) => !player.committedNext);
   const snapshot: RosterSnapshot = { year, players: played.map((player) => ({ ...player })) };

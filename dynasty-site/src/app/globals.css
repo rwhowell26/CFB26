@@ -133,6 +133,49 @@ main { min-height: 100vh; }
   gap: 0.9rem;
 }
 
+.dynasty > * {
+  min-width: 0;
+}
+
+.book-top {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.book-season-control {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+
+.book-season-control label {
+  display: grid;
+  gap: 0.2rem;
+  color: var(--team-ink, #f4fff7);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.book-season-control select {
+  min-width: 6.5rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: #fffef9;
+  color: var(--ink);
+  padding: 0.45rem 0.6rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .dynasty-head {
   display: flex;
   justify-content: space-between;
@@ -630,6 +673,7 @@ main { min-height: 100vh; }
 
 .book-table-wrap {
   overflow-x: auto;
+  max-width: 100%;
 }
 
 .book-table {
@@ -781,13 +825,38 @@ main { min-height: 100vh; }
 .book {
   display: grid;
   gap: 0.9rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.book-stack,
+.book-schedule,
+.book-banner,
+.book-sheets,
+.panel,
+.dynasty-head {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .dynasty-wash {
   min-height: 100vh;
+  width: 100%;
+  overflow-x: clip;
   background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--turf) 32%, transparent), transparent 34%),
-    linear-gradient(165deg, color-mix(in srgb, var(--turf) 18%, #f7f3ea), color-mix(in srgb, var(--team-accent, var(--turf)) 24%, #e7eee4));
+    radial-gradient(circle at 0 0, color-mix(in srgb, var(--team-accent, var(--turf)) 48%, var(--turf-deep)) 0%, transparent 40%),
+    linear-gradient(168deg, color-mix(in srgb, var(--turf-deep) 86%, #050807), color-mix(in srgb, var(--turf) 42%, #070c0a));
+  color: var(--team-ink, #f7f3ea);
+}
+
+.dynasty-wash .brand,
+.dynasty-wash .eyebrow,
+.dynasty-wash .tagline {
+  color: var(--team-ink, #f7f3ea);
+}
+
+.dynasty-wash .tagline {
+  opacity: 0.86;
 }
 
 .book-stack {

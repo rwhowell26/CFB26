@@ -42,6 +42,7 @@ type Update = (recipe: (state: DynastyState) => DynastyState) => void;
 
 const TABS = [
   ["records", "Records"],
+  ["teams", "Team records"],
   ["coaches", "Coaching records"],
   ["tree", "Coaching tree"],
   ["roster", "Roster management"],
@@ -70,26 +71,46 @@ export function SeasonBook({ state, update }: { state: DynastyState; update: Upd
   const [tab, setTab] = useState<Tab>("records");
   const season = state.seasons[state.bookIndex] ?? state.seasons[0];
 
+  const latest = state.bookIndex === state.seasons.length - 1;
+
   return (
-    <div className="book">
-      <div className="book-years" role="tablist" aria-label="Seasons">
-        {state.seasons.map((item, index) => (
+    <>
+    <div className="book-top">
+      <div className="book-sheets" role="tablist" aria-label="Dynasty">
+        {TABS.map(([id, label]) => (
           <button
-            key={item.id}
+            key={id}
             type="button"
             role="tab"
-            aria-selected={index === state.bookIndex}
-            className={index === state.bookIndex ? "dynasty-chip on" : "dynasty-chip"}
-            onClick={() => update((current) => focusSeason(current, index))}
+            aria-selected={tab === id}
+            className={tab === id ? "dynasty-chip on" : "dynasty-chip"}
+            onClick={() => setTab(id)}
           >
-            {item.year}
+            {label}
           </button>
         ))}
+      </div>
+      <div className="book-season-control">
+        <label>
+          Season
+          <select
+            aria-label="Season"
+            value={String(state.bookIndex)}
+            onChange={(event) => update((current) => focusSeason(current, Number(event.target.value)))}
+          >
+            {state.seasons.map((item, index) => (
+              <option key={item.id} value={String(index)}>
+                {item.year}
+              </option>
+            ))}
+          </select>
+        </label>
         <button type="button" className="ghost-btn" onClick={() => update(addBookSeason)}>
           Next season
         </button>
       </div>
-
+    </div>
+    <div className="book">
       <section className="book-banner" aria-label="This season">
         <p className="book-kicker">{season.year}</p>
         <h2>{seasonTitle(season)}</h2>
@@ -141,29 +162,16 @@ export function SeasonBook({ state, update }: { state: DynastyState; update: Upd
         </div>
       </section>
 
-      <div className="book-sheets" role="tablist" aria-label="Dynasty">
-        {TABS.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            className={tab === id ? "dynasty-chip on" : "dynasty-chip"}
-            onClick={() => setTab(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
       {tab === "records" ? <RecordsTab state={state} seasonId={season.id} update={update} /> : null}
+      {tab === "teams" ? <TeamBoard state={state} /> : null}
       {tab === "coaches" ? <CoachesTab state={state} /> : null}
       {tab === "tree" ? <TreeTab state={state} /> : null}
-      {tab === "roster" ? <RosterTab state={state} update={update} /> : null}
+      {tab === "roster" ? <RosterTab state={state} season={season} archive={!latest} update={update} /> : null}
       {tab === "playoffs" ? <PlayoffsTab state={state} update={update} /> : null}
       {tab === "history" ? <HistoryTab state={state} update={update} /> : null}
       {tab === "trophies" ? <TrophyTab state={state} year={season.year} update={update} /> : null}
     </div>
+    </>
   );
 }
 
@@ -324,8 +332,6 @@ function RecordsTab({ state, seasonId, update }: { state: DynastyState; seasonId
         <StaffFields role="DC" name={season.dc} next={season.dcNext} onName={(dc) => patch((item) => ({ ...item, dc }))} onNext={(dcNext) => patch((item) => ({ ...item, dcNext }))} />
       </section>
 
-      <TeamBoard state={state} />
-
       <section className="panel" aria-label="Depth chart">
         <div className="panel-header">
           <h2>Depth chart</h2>
@@ -422,7 +428,7 @@ function TeamBoard({ state }: { state: DynastyState }) {
     <section className="panel" aria-label="Record against each team">
       <div className="panel-header">
         <h2>Against each team</h2>
-        <p>Built from logged scores. A conference stays 0-0 until you play someone in it.</p>
+        <p>All-time record from every logged score, across every season. A conference stays 0-0 until you play someone in it.</p>
       </div>
       <div className="book-records">
         {columns.map((column) => (
@@ -520,7 +526,43 @@ function TreeTab({ state }: { state: DynastyState }) {
   );
 }
 
-function RosterTab({ state, update }: { state: DynastyState; update: Update }) {
+function RosterTab({ state, season, archive, update }: { state: DynastyState; season: SeasonLog; archive: boolean; update: Update }) {
+  if (archive) {
+    const snapshot = state.rosterHistory.find((item) => item.year === season.year);
+    const patchSaved = (id: string, recipe: (player: RosterPlayer) => RosterPlayer) => {
+      update((currentState) => ({
+        ...currentState,
+        rosterHistory: currentState.rosterHistory.map((item) =>
+          item.year === season.year ? { ...item, players: item.players.map((player) => (player.id === id ? recipe(player) : player)) } : item,
+        ),
+      }));
+    };
+    return (
+      <section className="panel" aria-label={`${season.year} roster`}>
+        <div className="panel-header">
+          <h2>{season.year} roster</h2>
+          <p>The roster saved for this season. The current roster stays on the latest season.</p>
+        </div>
+        {snapshot ? (
+          <RosterTable
+            players={snapshot.players}
+            onChange={patchSaved}
+            onRemove={(id) =>
+              update((currentState) => ({
+                ...currentState,
+                rosterHistory: currentState.rosterHistory.map((item) =>
+                  item.year === season.year ? { ...item, players: item.players.filter((player) => player.id !== id) } : item,
+                ),
+              }))
+            }
+          />
+        ) : (
+          <p>No roster was saved for {season.year}.</p>
+        )}
+      </section>
+    );
+  }
+
   const current = state.roster.filter((player) => !player.committedNext);
   const incoming = state.roster.filter((player) => player.committedNext);
   const patchPlayer = (id: string, recipe: (player: RosterPlayer) => RosterPlayer) => {
