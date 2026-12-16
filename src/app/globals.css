@@ -130,6 +130,12 @@ input[type="password"],
   min-width: 12rem;
 }
 
+a.ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
 .primary-btn,
 .ghost-btn,
 .file-btn,
