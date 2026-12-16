@@ -24,7 +24,7 @@ import {
   seasonMark,
   seasonTitle,
   setOpponent,
-  teamPalette,
+  schedulePaint,
   winPct,
   type BookGame,
   type DepthSlot,
@@ -357,15 +357,11 @@ function GameRow({
   onChange: (recipe: (game: BookGame) => BookGame) => void;
 }) {
   const opponent = teamById(game.opponentId);
-  const palette = opponent ? teamPalette(opponent) : null;
+  const paint = opponent ? schedulePaint(opponent) : null;
   return (
     <tr
-      className={selected ? "book-row-on" : undefined}
-      style={
-        palette
-          ? { background: `color-mix(in srgb, ${palette.primary} 18%, #fffef9)`, boxShadow: `inset 4px 0 0 ${palette.primary}` }
-          : undefined
-      }
+      className={selected ? "book-row-team book-row-on" : paint ? "book-row-team" : undefined}
+      style={paint ? { background: paint.background, color: paint.color, ["--row-ink" as string]: paint.color } : undefined}
       onFocusCapture={onSelect}
     >
       <th scope="row">{game.label}</th>

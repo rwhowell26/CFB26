@@ -69,7 +69,7 @@ main { min-height: 100vh; }
 .primary-btn {
   background: var(--turf);
   border-color: var(--turf);
-  color: #f4fff7;
+  color: var(--page-text, #14201a);
   font-weight: 600;
 }
 
@@ -84,8 +84,9 @@ main { min-height: 100vh; }
   margin: 0;
   padding: 0.75rem 1rem;
   border-radius: 12px;
-  background: rgba(31, 107, 69, 0.12);
-  border: 1px solid rgba(31, 107, 69, 0.25);
+  background: #fffef9;
+  color: var(--ink);
+  border: 1px solid var(--line);
 }
 
 .panel {
@@ -156,7 +157,7 @@ main { min-height: 100vh; }
 .book-season-control label {
   display: grid;
   gap: 0.2rem;
-  color: var(--team-ink, #f4fff7);
+  color: var(--page-text, #14201a);
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -439,6 +440,7 @@ main { min-height: 100vh; }
   border-radius: 999px;
   border: 1px solid var(--line);
   background: #fffef9;
+  color: var(--ink);
   padding: 0.35rem 0.7rem;
   cursor: pointer;
   font-weight: 600;
@@ -482,7 +484,7 @@ main { min-height: 100vh; }
 .dynasty-chip.on {
   background: var(--turf);
   border-color: var(--turf);
-  color: #f4fff7;
+  color: var(--page-text, #14201a);
 }
 
 .dynasty-meta {
@@ -574,7 +576,7 @@ main { min-height: 100vh; }
 
 .book-banner {
   background: var(--turf);
-  color: var(--team-ink, #f4fff7);
+  color: var(--page-text, #14201a);
   border-radius: var(--radius);
   padding: 1rem 1.1rem 1.1rem;
   box-shadow: var(--shadow);
@@ -600,7 +602,10 @@ main { min-height: 100vh; }
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.8;
+}
+
+.book-banner .book-kicker {
+  color: var(--page-text, #14201a);
 }
 
 .book-record {
@@ -843,20 +848,19 @@ main { min-height: 100vh; }
   min-height: 100vh;
   width: 100%;
   overflow-x: clip;
-  background:
-    radial-gradient(circle at 0 0, color-mix(in srgb, var(--team-accent, var(--turf)) 48%, var(--turf-deep)) 0%, transparent 40%),
-    linear-gradient(168deg, color-mix(in srgb, var(--turf-deep) 86%, #050807), color-mix(in srgb, var(--turf) 42%, #070c0a));
-  color: var(--team-ink, #f7f3ea);
+  background: var(--turf);
+  color: var(--page-text, #14201a);
 }
 
 .dynasty-wash .brand,
 .dynasty-wash .eyebrow,
 .dynasty-wash .tagline {
-  color: var(--team-ink, #f7f3ea);
+  color: var(--page-text, #14201a);
 }
 
-.dynasty-wash .tagline {
-  opacity: 0.86;
+.dynasty-wash .panel,
+.dynasty-wash .toast {
+  color: var(--ink);
 }
 
 .book-stack {
@@ -893,13 +897,23 @@ main { min-height: 100vh; }
   color: var(--muted);
 }
 
+.book-row-team th,
+.book-row-team td {
+  color: var(--row-ink, inherit);
+}
+
 .book-row-on {
-  outline: 2px solid var(--turf);
+  outline: 2px solid var(--row-ink, var(--turf));
   outline-offset: -2px;
 }
 
 .book-win { color: var(--turf-deep); font-weight: 700; }
 .book-loss { color: var(--loss); font-weight: 700; }
+
+.book-row-team .book-win,
+.book-row-team .book-loss {
+  color: var(--row-ink, inherit);
+}
 
 .book-record-edit {
   list-style: none;

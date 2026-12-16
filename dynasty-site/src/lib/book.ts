@@ -356,22 +356,33 @@ export function teamVars(team: CollegeTeam | null): Record<string, string> {
     "--turf": palette.primary,
     "--turf-deep": palette.deep,
     "--team-ink": palette.ink,
+    "--page-text": palette.ink,
     "--team-accent": palette.accent,
   };
 }
 
 export function teamPalette(team: CollegeTeam | null): { primary: string; deep: string; ink: string; accent: string } {
   if (!team) {
-    return { primary: "#1f6b45", deep: "#0f3d28", ink: "#f4fff7", accent: "#c4a574" };
+    const primary = "#1f6b45";
+    return { primary, deep: "#0f3d28", ink: readableOn(primary, "#c4a574"), accent: "#c4a574" };
   }
   const primary = readableBrand(team.primary, team.secondary);
-  const accent = readableBrand(team.secondary, team.primary);
+  const accent = paint(team.secondary) ?? primary;
   return {
     primary,
     deep: mix(primary, "#0c1410", 0.45),
-    ink: luminance(primary) > 0.42 ? "#14201a" : "#f7f3ea",
-    accent: accent === primary ? mix(primary, "#ffffff", 0.35) : accent,
+    ink: readableOn(primary, accent),
+    accent,
   };
+}
+
+/** Full opponent colors for a schedule row. Not a tint. */
+export function schedulePaint(team: CollegeTeam): { background: string; color: string } {
+  const primary = paint(team.primary) ?? "#1f6b45";
+  const secondary = paint(team.secondary) ?? "#14201a";
+  const background = nearWhite(primary) ? (nearWhite(secondary) ? "#1f6b45" : secondary) : primary;
+  const preferred = background === primary ? secondary : primary;
+  return { background, color: readableOn(background, preferred) };
 }
 
 export function matchTeam(opponent: string): CollegeTeam | null {
@@ -851,6 +862,36 @@ function syncActive(state: DynastyState): DynastyState {
 
 function isBye(game: BookGame): boolean {
   return game.opponentId === "bye" || game.opponent.trim().toLowerCase().startsWith("bye");
+}
+
+const MIN_CONTRAST = 4.5;
+
+export function contrastRatio(left: string, right: string): number {
+  const lighter = Math.max(luminance(left), luminance(right));
+  const darker = Math.min(luminance(left), luminance(right));
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function readableOn(background: string, preferred: string): string {
+  const bg = paint(background) ?? "#1f6b45";
+  const raw = paint(preferred) ?? "#14201a";
+  if (contrastRatio(raw, bg) >= MIN_CONTRAST) return raw;
+  let winner = "";
+  let winnerStep = 11;
+  for (const toward of ["#000000", "#ffffff"]) {
+    for (let step = 1; step <= 10; step += 1) {
+      const next = step === 10 ? toward : mix(raw, toward, step / 10);
+      if (contrastRatio(next, bg) >= MIN_CONTRAST) {
+        if (step < winnerStep) {
+          winner = next;
+          winnerStep = step;
+        }
+        break;
+      }
+    }
+  }
+  if (winner) return winner;
+  return contrastRatio("#ffffff", bg) >= contrastRatio("#000000", bg) ? "#ffffff" : "#000000";
 }
 
 function readableBrand(hex: string, other: string): string {

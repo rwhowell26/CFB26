@@ -4,11 +4,13 @@ import {
   addBookSeason,
   applyScore,
   blankSeason,
+  contrastRatio,
   displayTrophies,
   formatMark,
   markVsCoach,
   markVsTeam,
   recordBoard,
+  schedulePaint,
   seasonMark,
   teamPalette,
 } from "./book";
@@ -63,6 +65,20 @@ test("team colors come from the selected school", () => {
   assert.equal(palette.primary, "#af5c37");
   assert.notEqual(palette.primary, "#ffffff");
   assert.equal(teamPalette(null).primary, "#1f6b45");
+  assert.equal(palette.ink, "#ffffff");
+  assert.ok(contrastRatio(palette.ink, palette.primary) >= 4.5);
+  const irish = teamPalette(teamById("87"));
+  assert.equal(irish.ink, "#c99700");
+  const sooners = schedulePaint(teamById("201")!);
+  assert.equal(sooners.background, "#990000");
+  assert.equal(sooners.color, "#ffffff");
+  assert.ok(contrastRatio(sooners.color, sooners.background) >= 4.5);
+  for (const school of TEAMS) {
+    const colors = teamPalette(school);
+    const row = schedulePaint(school);
+    assert.ok(contrastRatio(colors.ink, colors.primary) >= 4.5, school.name);
+    assert.ok(contrastRatio(row.color, row.background) >= 4.5, `${school.name} row`);
+  }
 });
 
 test("team records add every season, not only the one on screen", () => {
