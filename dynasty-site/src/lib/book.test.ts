@@ -273,6 +273,26 @@ test("a recruiting class keeps the portal school and what happened to each playe
   assert.equal(playerHappened(after?.players.find((player) => player.name === "Local")!), "Drafted, round 2");
 });
 
+test("a saved linebacker keeps his spot under the new name", () => {
+  const state = normalizeDynasty({
+    recruits: [],
+    roster: [
+      { id: "sam", position: "LOLB", name: "Cam" },
+      { id: "mike", position: "MLB", name: "Joe" },
+      { id: "will", position: "ROLB", name: "Ty" },
+    ],
+    seasons: [{ defense: [{}, {}, {}, {}, {}, {}, { position: "LOLB", name: "Cam" }, { position: "MLB", name: "Joe" }, { position: "ROLB", name: "Ty" }] }],
+  });
+  assert.deepEqual(
+    state.roster.map((player) => `${player.name} ${player.position}`),
+    ["Cam Sam", "Joe Mike", "Ty Will"],
+  );
+  assert.equal(state.seasons[0]?.defense[6]?.position, "Sam");
+  assert.equal(state.seasons[0]?.defense[7]?.position, "Mike");
+  assert.equal(state.seasons[0]?.defense[8]?.position, "Will");
+  assert.equal(state.seasons[0]?.defense[6]?.name, "Cam");
+});
+
 test("an older backup opens as a blank book", () => {
   const state = importDynastyJson('{"school":"Tulane","role":"OC","recruits":[]}');
   assert.equal(state.seasons.length, 1);

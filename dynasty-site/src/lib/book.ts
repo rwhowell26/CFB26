@@ -231,9 +231,9 @@ const DEFENSE: [string, string][] = [
   ["dt1", "DT"],
   ["dt2", ""],
   ["dt3", ""],
-  ["lolb", "LOLB"],
-  ["mlb", "MLB"],
-  ["rolb", "ROLB"],
+  ["lolb", "Sam"],
+  ["mlb", "Mike"],
+  ["rolb", "Will"],
   ["cb1", "CB"],
   ["cb2", ""],
   ["cb3", ""],
@@ -649,7 +649,7 @@ export function addCoachMark(state: DynastyState): DynastyState {
   return { ...state, coachMarks: [...state.coachMarks, { id: crypto.randomUUID(), name: "", school: "", wins: 0, losses: 0 }] };
 }
 
-export const ROSTER_POSITIONS = ["QB", "RB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "EDGE", "DT", "SAM", "MIKE", "WILL", "CB", "FS", "K", "P"] as const;
+export const ROSTER_POSITIONS = ["QB", "RB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "EDGE", "DT", "Sam", "Mike", "Will", "CB", "FS", "K", "P"] as const;
 
 export const PLAYOFF_ROUNDS = ["First round", "Quarterfinal", "Semifinal", "Championship"] as const;
 
@@ -1205,6 +1205,10 @@ function normalizeRecords(input: unknown, seasonId: string): SeasonRecord[] {
   });
 }
 
+function namedPosition(raw: string): string {
+  return raw.trim() === "" ? "" : chartPosition(raw);
+}
+
 function normalizeDepth(input: unknown, base: DepthSlot[], seasonId: string, side: "o" | "d"): DepthSlot[] {
   if (!Array.isArray(input)) {
     return base.map((slot) => ({ ...slot, id: slot.id.replace(/^season-\d+/, seasonId) }));
@@ -1213,7 +1217,7 @@ function normalizeDepth(input: unknown, base: DepthSlot[], seasonId: string, sid
     const raw = (input[index] ?? {}) as Partial<DepthSlot>;
     return {
       id: `${seasonId}-${side}-${index}`,
-      position: text(raw.position) || slot.position,
+      position: namedPosition(text(raw.position) || slot.position),
       number: text(raw.number).replace(/[^\d]/g, "").slice(0, 3),
       name: text(raw.name),
     };

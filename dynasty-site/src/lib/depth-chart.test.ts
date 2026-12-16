@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { emptyDynasty } from "./dynasty";
-import { applyDepthRoster, draftDepthChart, parseDepthChart, shiftDepth } from "./depth-chart";
+import { applyDepthRoster, chartPosition, draftDepthChart, parseDepthChart, shiftDepth } from "./depth-chart";
 import type { RosterPlayer } from "./book";
 
 const chart = `
@@ -13,6 +13,20 @@ WR Alex Lee 84
 LT
 Chris Young 79
 `;
+
+test("old linebacker labels map onto Sam, Mike, and Will", () => {
+  assert.equal(chartPosition("LOLB"), "Sam");
+  assert.equal(chartPosition("MLB"), "Mike");
+  assert.equal(chartPosition("ROLB"), "Will");
+  assert.equal(chartPosition("sam"), "Sam");
+  assert.equal(chartPosition("MIKE"), "Mike");
+  assert.equal(chartPosition("Will"), "Will");
+  const rows = parseDepthChart("LOLB Cam Reed 84\nMLB Joe Beck 86\nROLB Ty Cole 81");
+  assert.deepEqual(
+    rows.map((row) => row.position),
+    ["Sam", "Mike", "Will"],
+  );
+});
 
 test("a redshirt class is years after this season, and a used redshirt", () => {
   const rows = parseDepthChart("QB Sam Brooks 86 R-SR\nWR Ty Wells 90 RS");
