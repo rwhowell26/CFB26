@@ -1,7 +1,5 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   HOUR_ACTIONS,
@@ -72,7 +70,6 @@ export function DynastyApp() {
   const [goalText, setGoalText] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const standalone = usePathname() === "/dynasty";
   const showGame = step.plays && (logging === step.id || Boolean(game?.opponent || game?.result || game?.score));
   const atEnd = state.step >= STEPS.length - 1;
 
@@ -103,15 +100,6 @@ export function DynastyApp() {
           </p>
         </div>
         <div className="top-actions">
-          {standalone ? (
-            <Link href="/" className="ghost-btn">
-              Rankings
-            </Link>
-          ) : (
-            <Link href="/dynasty" className="ghost-btn">
-              Full screen
-            </Link>
-          )}
           <button type="button" className="ghost-btn" onClick={backup}>
             Backup
           </button>
