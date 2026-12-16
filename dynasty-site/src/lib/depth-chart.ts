@@ -1,5 +1,5 @@
 import type { DynastyState } from "./dynasty";
-import type { RosterPlayer } from "./book";
+import type { RedshirtMark, RosterPlayer } from "./book";
 
 export const CHART_POSITIONS = [
   "QB",
@@ -38,15 +38,16 @@ const ALIASES: Record<string, string> = {
   ILB: "MLB",
 };
 
+/** Seasons after this one. A senior has none left after the year on the chart. */
 const CLASS_YEARS: Record<string, number> = {
-  FR: 4,
-  SO: 3,
-  JR: 2,
-  SR: 1,
-  "R-FR": 4,
-  "R-SO": 3,
-  "R-JR": 2,
-  "R-SR": 1,
+  FR: 3,
+  SO: 2,
+  JR: 1,
+  SR: 0,
+  "R-FR": 3,
+  "R-SO": 2,
+  "R-JR": 1,
+  "R-SR": 0,
 };
 
 const POSITION_PATTERN =
@@ -57,6 +58,8 @@ export type DepthRead = {
   name: string;
   overall: string;
   seasonsLeft: number | null;
+  /** Null when the picture did not say whether he has used a redshirt. */
+  redshirt: RedshirtMark | null;
   depth: number;
 };
 
@@ -161,6 +164,7 @@ export function draftDepthChart(existing: RosterPlayer[], text: string): RosterP
       nil: match?.nil ?? "",
       overall: row.overall || match?.overall || "",
       seasonsLeft: row.seasonsLeft ?? match?.seasonsLeft ?? null,
+      redshirt: row.redshirt ?? match?.redshirt ?? "none",
       depth: row.depth,
       committedNext: false,
       portal: match?.portal ?? false,
@@ -191,12 +195,18 @@ export function applyDepthRoster(
   return { ...state, rosterHistory };
 }
 
-function parsePlayerRest(rest: string): Pick<DepthRead, "name" | "overall" | "seasonsLeft"> | null {
+function parsePlayerRest(rest: string): Pick<DepthRead, "name" | "overall" | "seasonsLeft" | "redshirt"> | null {
   let body = rest.replace(/^#?\d{1,2}\s+/, "");
   let seasonsLeft: number | null = null;
-  const classMatch = body.match(/\b(R-FR|R-SO|R-JR|R-SR|FR|SO|JR|SR)\b/i);
+  let redshirt: RedshirtMark | null = null;
+  const classMatch = body.match(/\b(R-FR|R-SO|R-JR|R-SR|RS|FR|SO|JR|SR)\b/i);
   if (classMatch) {
-    seasonsLeft = CLASS_YEARS[classMatch[1].toUpperCase()] ?? null;
+    const token = classMatch[1].toUpperCase();
+    if (token === "RS") redshirt = "this-year";
+    else {
+      seasonsLeft = CLASS_YEARS[token] ?? null;
+      if (token.startsWith("R-")) redshirt = "used";
+    }
     body = body.replace(classMatch[0], " ");
   }
   let overall = "";
@@ -211,5 +221,5 @@ function parsePlayerRest(rest: string): Pick<DepthRead, "name" | "overall" | "se
   const name = body.replace(/[^A-Za-z .'\-]/g, " ").replace(/\s+/g, " ").trim();
   if (name.length < 2) return null;
   if (/^(offense|defense|depth|chart|starter|backup|overall|player|position)$/i.test(name)) return null;
-  return { name, overall, seasonsLeft };
+  return { name, overall, seasonsLeft, redshirt };
 }

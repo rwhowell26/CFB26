@@ -9,6 +9,7 @@ import {
   TROPHY_CATALOG,
   addAward,
   addBookSeason,
+  playersOutOfEligibility,
   addPlayoffGame,
   addPlayoffYear,
   addRecord,
@@ -18,6 +19,8 @@ import {
   coachBoard,
   coachingTree,
   displayTrophies,
+  eligibilityNote,
+  eligibilityText,
   focusSeason,
   formatMark,
   markDeparture,
@@ -39,6 +42,7 @@ import {
   winPct,
   type BookGame,
   type Departure,
+  type DraftChoice,
   type PlayoffGame,
   type RosterPlayer,
   type SeasonAward,
@@ -80,6 +84,7 @@ const STATS: [keyof SeasonStats, string][] = [
 
 export function SeasonBook({ state, update }: { state: DynastyState; update: Update }) {
   const [tab, setTab] = useState<Tab>("records");
+  const [leaving, setLeaving] = useState<RosterPlayer[] | null>(null);
   const season = state.seasons[state.bookIndex] ?? state.seasons[0];
 
   const latest = state.bookIndex === state.seasons.length - 1;
@@ -116,11 +121,33 @@ export function SeasonBook({ state, update }: { state: DynastyState; update: Upd
             ))}
           </select>
         </label>
-        <button type="button" className="ghost-btn" onClick={() => update(addBookSeason)}>
+        <button
+          type="button"
+          className="ghost-btn"
+          onClick={() => {
+            const finished = playersOutOfEligibility(state.roster);
+            if (finished.length === 0) {
+              setLeaving(null);
+              update(addBookSeason);
+              return;
+            }
+            setLeaving(finished);
+          }}
+        >
           Next season
         </button>
       </div>
     </div>
+    {leaving ? (
+      <EligibilityExit
+        players={leaving}
+        onCancel={() => setLeaving(null)}
+        onAdvance={(marks) => {
+          setLeaving(null);
+          update((current) => addBookSeason(current, marks));
+        }}
+      />
+    ) : null}
     <div className="book">
       {tab === "records" ? <RecordsTab state={state} seasonId={season.id} update={update} /> : null}
       {tab === "teams" ? <TeamBoard state={state} /> : null}
@@ -568,7 +595,7 @@ function RosterTab({ state, season, archive, update }: { state: DynastyState; se
         <section className="panel" aria-label={`${season.year} roster`}>
           <div className="panel-header">
             <h2>{season.year} roster</h2>
-            <p>Depth chart for this season, with NIL and years of eligibility left.</p>
+            <p>Depth chart for this season, with NIL and years remaining after that season. Zero means it was his last season, unless he was redshirting.</p>
           </div>
           <RosterTable
             players={players}
@@ -627,7 +654,9 @@ function RosterTab({ state, season, archive, update }: { state: DynastyState; se
       <section className="panel" aria-label="Current roster">
         <div className="panel-header">
           <h2>Roster</h2>
-          <p>Full depth chart by position, with NIL and years of eligibility left. Left records the school he transferred to, or the round he was drafted. Eligibility drops by one when you advance the season.</p>
+          <p>
+            Full depth chart by position, with NIL and years remaining. Years remaining count only seasons after this one. Zero means this season is his last, unless he is redshirting. A redshirt this year does not use a year. Mark a redshirt he already used, or that you are redshirting him this year. Left records a transfer or a draft pick before the season rolls.
+          </p>
         </div>
         <RosterTable
           players={current}
@@ -672,6 +701,7 @@ function blankPlayer(position: string, depth: number): RosterPlayer {
     nil: "",
     overall: "",
     seasonsLeft: null,
+    redshirt: "none",
     depth,
     committedNext: false,
     portal: false,
@@ -702,7 +732,7 @@ function DepthSummary({ players }: { players: RosterPlayer[] }) {
                   {player.depth}. {player.name || "Unnamed"}
                   {player.overall ? ` · ${player.overall}` : ""}
                   {player.nil ? ` · NIL ${player.nil}` : ""}
-                  {player.seasonsLeft != null ? ` · ${player.seasonsLeft} yr` : ""}
+                  {eligibilityText(player) ? ` · ${eligibilityText(player)}` : ""}
                 </span>
               </li>
             ))}
@@ -714,6 +744,105 @@ function DepthSummary({ players }: { players: RosterPlayer[] }) {
 }
 
 const DRAFT_ROUNDS = ["1", "2", "3", "4", "5", "6", "7"] as const;
+
+function EligibilityExit({
+  players,
+  onCancel,
+  onAdvance,
+}: {
+  players: RosterPlayer[];
+  onCancel: () => void;
+  onAdvance: (marks: DraftChoice[]) => void;
+}) {
+  const [marks, setMarks] = useState<Record<string, { drafted: boolean; round: string }>>(() =>
+    Object.fromEntries(players.map((player) => [player.id, { drafted: false, round: DRAFT_ROUNDS[0] }])),
+  );
+  return (
+    <section className="panel" aria-label="Players out of eligibility">
+      <div className="panel-header">
+        <h2>Out of eligibility</h2>
+        <p>These players have no years remaining, so this season was their last. Mark each as drafted or not, then open next season.</p>
+      </div>
+      <div className="book-table-wrap">
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th>Player</th>
+              <th>Pos</th>
+              <th>Draft</th>
+              <th>Round</th>
+            </tr>
+          </thead>
+          <tbody>
+            {players.map((player) => {
+              const mark = marks[player.id] ?? { drafted: false, round: DRAFT_ROUNDS[0] };
+              return (
+                <tr key={player.id}>
+                  <td>{player.name || "Unnamed"}</td>
+                  <td>{player.position}</td>
+                  <td>
+                    <select
+                      aria-label={`Draft result for ${player.name || player.position}`}
+                      value={mark.drafted ? "drafted" : "not"}
+                      onChange={(event) =>
+                        setMarks((current) => ({
+                          ...current,
+                          [player.id]: { ...mark, drafted: event.target.value === "drafted" },
+                        }))
+                      }
+                    >
+                      <option value="not">Not drafted</option>
+                      <option value="drafted">Drafted</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select
+                      aria-label={`Draft round for ${player.name || player.position}`}
+                      value={mark.round}
+                      disabled={!mark.drafted}
+                      onChange={(event) =>
+                        setMarks((current) => ({
+                          ...current,
+                          [player.id]: { ...mark, round: event.target.value },
+                        }))
+                      }
+                    >
+                      {DRAFT_ROUNDS.map((round) => (
+                        <option key={round} value={round}>
+                          Round {round}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="top-actions">
+        <button
+          type="button"
+          className="primary-btn"
+          onClick={() =>
+            onAdvance(
+              players.map((player) => ({
+                playerId: player.id,
+                drafted: marks[player.id]?.drafted ?? false,
+                round: marks[player.id]?.round ?? DRAFT_ROUNDS[0],
+              })),
+            )
+          }
+        >
+          Advance season
+        </button>
+        <button type="button" className="ghost-btn" onClick={onCancel}>
+          Stay on this season
+        </button>
+      </div>
+    </section>
+  );
+}
 
 function RosterTable({
   players,
@@ -735,7 +864,7 @@ function RosterTable({
   const [position, setPosition] = useState("QB");
   const [leavingId, setLeavingId] = useState<string | null>(null);
   const groups = chartGroups(players);
-  const columns = 8;
+  const columns = 9;
   return (
     <>
       {groups.length === 0 ? <p>Nobody on this depth chart yet.</p> : null}
@@ -749,7 +878,8 @@ function RosterTable({
                 <th>Player</th>
                 <th>NIL</th>
                 <th>OVR</th>
-                <th>Years left</th>
+                <th>Years remaining</th>
+                <th>Redshirt</th>
                 <th>Came from</th>
                 <th></th>
               </tr>
@@ -870,21 +1000,38 @@ function PlayerRow({
           <input aria-label={`Overall for ${player.name || "player"}`} value={player.overall} placeholder="OVR" onChange={(event) => onChange(player.id, (item) => ({ ...item, overall: event.target.value }))} />
         </td>
         <td>
-          <input
-            aria-label={`Years left for ${player.name || "player"}`}
-            inputMode="numeric"
-            value={player.seasonsLeft ?? ""}
-            placeholder="—"
+          <div className="book-from">
+            <input
+              aria-label={`Years remaining after this season for ${player.name || "player"}`}
+              inputMode="numeric"
+              value={player.seasonsLeft ?? ""}
+              placeholder="—"
+              onChange={(event) => {
+                const raw = event.target.value;
+                if (raw === "") {
+                  onChange(player.id, (item) => ({ ...item, seasonsLeft: null }));
+                  return;
+                }
+                if (!/^\d$/.test(raw)) return;
+                onChange(player.id, (item) => ({ ...item, seasonsLeft: Number(raw) }));
+              }}
+            />
+            {eligibilityNote(player) ? <span>{eligibilityNote(player)}</span> : null}
+          </div>
+        </td>
+        <td>
+          <select
+            aria-label={`Redshirt for ${player.name || "player"}`}
+            value={player.redshirt}
             onChange={(event) => {
-              const raw = event.target.value;
-              if (raw === "") {
-                onChange(player.id, (item) => ({ ...item, seasonsLeft: null }));
-                return;
-              }
-              if (!/^\d$/.test(raw)) return;
-              onChange(player.id, (item) => ({ ...item, seasonsLeft: Number(raw) }));
+              const redshirt = event.target.value === "used" || event.target.value === "this-year" ? event.target.value : "none";
+              onChange(player.id, (item) => ({ ...item, redshirt }));
             }}
-          />
+          >
+            <option value="none">Has redshirt</option>
+            <option value="used">Already used</option>
+            <option value="this-year">Redshirting this year</option>
+          </select>
         </td>
         <td>
           {committed ? (
@@ -930,7 +1077,7 @@ function PlayerRow({
       </tr>
       {leaving && onLeave ? (
         <tr>
-          <td colSpan={8}>
+          <td colSpan={9}>
             <LeaveForm name={player.name || "player"} onCancel={onCancelLeave} onSave={onSaveLeave} />
           </td>
         </tr>
@@ -1142,6 +1289,7 @@ function HistoryTab({ state, update }: { state: DynastyState; update: Update }) 
                       {playerOrigin(player) ? ` · ${playerOrigin(player)}` : ""}
                     </span>
                     <span>{playerHappened(player)}</span>
+                    {eligibilityText(player) ? <span>{eligibilityText(player)}</span> : null}
                     {player.portal ? (
                       <SchoolSelect
                         label={`School ${player.name || "player"} transferred from`}
@@ -1209,6 +1357,7 @@ function HistoryTab({ state, update }: { state: DynastyState; update: Update }) 
                       onChange={(event) => setColumnPlayer(update, column, player.id, { overall: event.target.value })}
                     />
                     {playerOrigin(player) ? <span>{playerOrigin(player)}</span> : null}
+                    {eligibilityText(player) ? <span>{eligibilityText(player)}</span> : null}
                     {player.departure ? <span>{playerHappened(player)}</span> : null}
                   </li>
                 ))}

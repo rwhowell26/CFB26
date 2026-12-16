@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   addBookSeason,
+  eligibilityNote,
   applyScore,
   blankSeason,
   coachingTree,
@@ -133,8 +134,8 @@ test("a score updates the record against that coach and that team", () => {
 test("advancing the season ages eligibility and holds commits until then", () => {
   const state = emptyDynasty();
   state.roster = [
-    { id: "a", position: "QB", name: "Starter", nil: "1", overall: "80", seasonsLeft: 2, depth: 1, committedNext: false, portal: false, fromSchool: "", classYear: null, departure: null },
-    { id: "b", position: "WR", name: "Signee", nil: "", overall: "70", seasonsLeft: 4, depth: 1, committedNext: true, portal: true, fromSchool: "Alabama", classYear: 2028, departure: null },
+    { id: "a", position: "QB", name: "Starter", nil: "1", overall: "80", seasonsLeft: 2, redshirt: "none", depth: 1, committedNext: false, portal: false, fromSchool: "", classYear: null, departure: null },
+    { id: "b", position: "WR", name: "Signee", nil: "", overall: "70", seasonsLeft: 4, redshirt: "none", depth: 1, committedNext: true, portal: true, fromSchool: "Alabama", classYear: 2028, departure: null },
   ];
   const next = addBookSeason(state);
   assert.equal(next.seasons.length, 2);
@@ -158,8 +159,8 @@ test("a season award and a playoff score show up without typing them again", () 
       : game,
   );
   state.roster = [
-    { id: "a", position: "QB", name: "Starter", nil: "", overall: "88", seasonsLeft: 2, depth: 1, committedNext: false, portal: false, fromSchool: "", classYear: null, departure: null },
-    { id: "b", position: "WR", name: "Signee", nil: "", overall: "74", seasonsLeft: 4, depth: 1, committedNext: true, portal: false, fromSchool: "", classYear: 2028, departure: null },
+    { id: "a", position: "QB", name: "Starter", nil: "", overall: "88", seasonsLeft: 2, redshirt: "none", depth: 1, committedNext: false, portal: false, fromSchool: "", classYear: null, departure: null },
+    { id: "b", position: "WR", name: "Signee", nil: "", overall: "74", seasonsLeft: 4, redshirt: "none", depth: 1, committedNext: true, portal: false, fromSchool: "", classYear: 2028, departure: null },
   ];
   const titles = displayTrophies(state).map((trophy) => `${trophy.title}:${trophy.player}`);
   assert.ok(titles.includes("Heisman:Smith"));
@@ -215,6 +216,29 @@ test("the first-tab header is the team, the record, the coach, and the year", ()
   season.role = "OC";
   season.oc = "Reed";
   assert.equal(seasonHeader(season).coach, "Reed");
+});
+
+test("zero years remaining is this season, and a redshirt year does not spend one", () => {
+  const state = emptyDynasty();
+  state.roster = [
+    { id: "senior", position: "QB", name: "Senior", nil: "", overall: "90", seasonsLeft: 0, redshirt: "none", depth: 1, committedNext: false, portal: false, fromSchool: "", classYear: null, departure: null },
+    { id: "redshirt", position: "WR", name: "Redshirt", nil: "", overall: "80", seasonsLeft: 0, redshirt: "this-year", depth: 1, committedNext: false, portal: false, fromSchool: "", classYear: null, departure: null },
+    { id: "junior", position: "HB", name: "Junior", nil: "", overall: "84", seasonsLeft: 1, redshirt: "used", depth: 1, committedNext: false, portal: false, fromSchool: "", classYear: null, departure: null },
+  ];
+  assert.equal(eligibilityNote(state.roster[0]), "Last year");
+  assert.equal(eligibilityNote(state.roster[1]), "Redshirting · this year does not count");
+  const next = addBookSeason(state, [{ playerId: "senior", drafted: true, round: "3" }]);
+  assert.equal(next.roster.some((player) => player.id === "senior"), false);
+  assert.equal(playerHappened(next.departed.find((player) => player.id === "senior")!), "Drafted, round 3");
+  const kept = next.roster.find((player) => player.id === "redshirt");
+  assert.equal(kept?.seasonsLeft, 0);
+  assert.equal(kept?.redshirt, "used");
+  assert.equal(eligibilityNote(kept!), "Last year");
+  assert.equal(next.roster.find((player) => player.id === "junior")?.seasonsLeft, 0);
+  const plain = emptyDynasty();
+  plain.roster = [state.roster[0]];
+  const unmarked = addBookSeason(plain);
+  assert.equal(playerHappened(unmarked.departed[0]!), "Not drafted");
 });
 
 test("a recruiting class keeps the portal school and what happened to each player", () => {

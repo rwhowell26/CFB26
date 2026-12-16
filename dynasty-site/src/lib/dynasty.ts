@@ -17,7 +17,7 @@ import {
 } from "./book";
 import { teamById } from "./teams";
 
-export const DYNASTY_SCHEMA_VERSION = 3;
+export const DYNASTY_SCHEMA_VERSION = 4;
 export type { CoachMark, SeasonLog };
 export const VISIT_CAP = 4;
 export const HOURS_PER_PROSPECT = 50;

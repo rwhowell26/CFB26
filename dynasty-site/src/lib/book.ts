@@ -43,14 +43,22 @@ export type SeasonRecord = {
   value: string;
 };
 
+/** none: redshirt still available. used: already burned. this-year: sitting this season. */
+export type RedshirtMark = "none" | "used" | "this-year";
+
 export type RosterPlayer = {
   id: string;
   position: string;
   name: string;
   nil: string;
   overall: string;
-  /** Seasons of eligibility still left. Null until you set it. */
+  /**
+   * Seasons left after this one. This year is not included.
+   * 0 means this season is his last, unless he is redshirting.
+   * Null until you set it.
+   */
   seasonsLeft: number | null;
+  redshirt: RedshirtMark;
   /** 1 is the starter at this position. */
   depth: number;
   /** Joins the roster only when the season rolls. */
@@ -63,7 +71,37 @@ export type RosterPlayer = {
   departure: Departure | null;
 };
 
-export type Departure = { kind: "school"; school: string } | { kind: "draft"; round: string };
+export type Departure = { kind: "school"; school: string } | { kind: "draft"; round: string } | { kind: "undrafted" };
+
+export type DraftChoice = { playerId: string; drafted: boolean; round: string };
+
+const DRAFT_ROUND_NUMBERS = new Set(["1", "2", "3", "4", "5", "6", "7"]);
+
+/** Zero seasons after this one, and this year counts. A redshirt year is not his last. */
+export function isLastSeason(player: Pick<RosterPlayer, "seasonsLeft" | "redshirt">): boolean {
+  return player.seasonsLeft === 0 && player.redshirt !== "this-year";
+}
+
+/** Short note for a years-remaining value. Empty when the number needs no extra reading. */
+export function eligibilityNote(player: Pick<RosterPlayer, "seasonsLeft" | "redshirt">): string {
+  if (player.redshirt === "this-year") return "Redshirting · this year does not count";
+  if (player.seasonsLeft === 0) return "Last year";
+  if (player.redshirt === "used") return "Redshirt used";
+  return "";
+}
+
+/** Years remaining after this season, for lists that have no input. */
+export function eligibilityText(player: Pick<RosterPlayer, "seasonsLeft" | "redshirt">): string {
+  const note = eligibilityNote(player);
+  if (player.redshirt === "this-year") {
+    const count = player.seasonsLeft == null ? "" : `${player.seasonsLeft} after this year · `;
+    return `${count}${note}`;
+  }
+  if (player.seasonsLeft == null) return note;
+  if (player.seasonsLeft === 0) return "Last year";
+  const count = `${player.seasonsLeft} after this year`;
+  return note ? `${count} · ${note}` : count;
+}
 
 export type RosterSnapshot = {
   year: number;
@@ -329,6 +367,7 @@ export function addRecruit(state: DynastyState, position: string, kind: "high-sc
     nil: "",
     overall: "",
     seasonsLeft: null,
+    redshirt: "none",
     depth: nextDepth(
       state.roster.filter((item) => item.committedNext),
       position,
@@ -381,6 +420,7 @@ export function playerOrigin(player: RosterPlayer): string {
 export function playerHappened(player: RosterPlayer): string {
   if (player.departure?.kind === "draft") return `Drafted, round ${player.departure.round}`;
   if (player.departure?.kind === "school") return player.departure.school ? `Transferred to ${player.departure.school}` : "Transferred";
+  if (player.departure?.kind === "undrafted") return "Not drafted";
   if (player.committedNext) return "Committed";
   return "On the roster";
 }
@@ -539,16 +579,22 @@ export function teamIdForName(name: string): string {
   return matchTeam(name)?.id ?? "";
 }
 
-export function addBookSeason(state: DynastyState): DynastyState {
+/** Players whose current season is their last, so the next roster will not include them. */
+export function playersOutOfEligibility(players: RosterPlayer[]): RosterPlayer[] {
+  return players.filter((player) => !player.committedNext && outOfEligibility(player));
+}
+
+export function addBookSeason(state: DynastyState, marks: DraftChoice[] = []): DynastyState {
   const closed = state.seasons[state.seasons.length - 1] ?? state.seasons[state.bookIndex];
   const year = closed?.year ?? FIRST_YEAR;
   const played = state.roster.filter((player) => !player.committedNext);
-  const snapshot: RosterSnapshot = { year, players: played.map((player) => ({ ...player })) };
-  const roster = state.roster.map((player) => {
-    if (player.committedNext) return { ...player, committedNext: false };
-    if (player.seasonsLeft == null) return player;
-    return { ...player, seasonsLeft: Math.max(0, player.seasonsLeft - 1) };
-  });
+  const finished = played.filter((player) => outOfEligibility(player));
+  const snapshot: RosterSnapshot = {
+    year,
+    players: played.map((player) => (outOfEligibility(player) ? withExit(player, marks) : { ...player })),
+  };
+  const roster = state.roster.flatMap((player) => (player.committedNext ? [{ ...player, committedNext: false }] : agePlayer(player)));
+  const departed = finished.reduce((list, player) => upsertPlayer(list, withExit(player, marks)), state.departed);
   const rosterHistory = [...state.rosterHistory.filter((item) => item.year !== year), snapshot].sort((a, b) => a.year - b.year);
   const last = state.seasons[state.seasons.length - 1];
   const nextYear = last ? Math.min(2100, last.year + 1) : FIRST_YEAR;
@@ -557,7 +603,27 @@ export function addBookSeason(state: DynastyState): DynastyState {
     season.teamId = closed.teamId;
     season.role = closed.role;
   }
-  return focusSeason({ ...state, roster, rosterHistory, seasons: [...state.seasons, season] }, state.seasons.length);
+  return focusSeason({ ...state, roster, departed, rosterHistory, seasons: [...state.seasons, season] }, state.seasons.length);
+}
+
+/** Years remaining count seasons after this one, so 0 is the last season unless he is redshirting. */
+function outOfEligibility(player: RosterPlayer): boolean {
+  return player.redshirt !== "this-year" && player.seasonsLeft === 0;
+}
+
+function withExit(player: RosterPlayer, marks: DraftChoice[]): RosterPlayer {
+  const mark = marks.find((item) => item.playerId === player.id);
+  const departure: Departure = mark?.drafted
+    ? { kind: "draft", round: DRAFT_ROUND_NUMBERS.has(mark.round) ? mark.round : "1" }
+    : { kind: "undrafted" };
+  return { ...player, committedNext: false, departure };
+}
+
+function agePlayer(player: RosterPlayer): RosterPlayer[] {
+  if (player.redshirt === "this-year") return [{ ...player, redshirt: "used" }];
+  if (outOfEligibility(player)) return [];
+  if (player.seasonsLeft == null) return [player];
+  return [{ ...player, seasonsLeft: Math.max(0, player.seasonsLeft - 1) }];
 }
 
 export function focusSeason(state: DynastyState, index: number): DynastyState {
@@ -1085,6 +1151,7 @@ function normalizePlayer(input: unknown, fallbackId: string): RosterPlayer {
     nil: text(raw.nil),
     overall: text(raw.overall),
     seasonsLeft: typeof left === "number" && Number.isInteger(left) ? clamp(left, 0, 8) : null,
+    redshirt: raw.redshirt === "used" || raw.redshirt === "this-year" ? raw.redshirt : "none",
     depth: typeof raw.depth === "number" && raw.depth >= 1 ? clamp(Math.round(raw.depth), 1, 12) : 0,
     committedNext: raw.committedNext === true,
     portal: raw.portal === true,
@@ -1105,6 +1172,7 @@ function normalizeDeparture(input: unknown): Departure | null {
     const round = text(raw.round);
     return round ? { kind: "draft", round } : null;
   }
+  if (raw.kind === "undrafted") return { kind: "undrafted" };
   return null;
 }
 

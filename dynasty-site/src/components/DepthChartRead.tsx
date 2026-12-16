@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { RosterPlayer } from "@/lib/book";
+import { eligibilityNote, type RosterPlayer } from "@/lib/book";
 import { CHART_POSITIONS, draftDepthChart } from "@/lib/depth-chart";
 import { readDepthChartPictures } from "@/lib/read-depth-chart";
 
@@ -64,7 +64,8 @@ export function DepthChartRead({ existing, onApply }: { existing: RosterPlayer[]
                   <th>Player</th>
                   <th>OVR</th>
                   <th>NIL</th>
-                  <th>Years left</th>
+                  <th>Years remaining</th>
+                  <th>Redshirt</th>
                   <th></th>
                 </tr>
               </thead>
@@ -91,20 +92,37 @@ export function DepthChartRead({ existing, onApply }: { existing: RosterPlayer[]
                       <input aria-label={`Read NIL ${row.name || row.position}`} value={row.nil} onChange={(event) => setRow(row.id, { nil: event.target.value })} />
                     </td>
                     <td>
-                      <input
-                        aria-label={`Read years left ${row.name || row.position}`}
-                        inputMode="numeric"
-                        value={row.seasonsLeft ?? ""}
+                      <div className="book-from">
+                        <input
+                          aria-label={`Read years remaining after this season ${row.name || row.position}`}
+                          inputMode="numeric"
+                          value={row.seasonsLeft ?? ""}
+                          onChange={(event) => {
+                            const raw = event.target.value;
+                            if (raw === "") {
+                              setRow(row.id, { seasonsLeft: null });
+                              return;
+                            }
+                            if (!/^\d$/.test(raw)) return;
+                            setRow(row.id, { seasonsLeft: Number(raw) });
+                          }}
+                        />
+                        {eligibilityNote(row) ? <span>{eligibilityNote(row)}</span> : null}
+                      </div>
+                    </td>
+                    <td>
+                      <select
+                        aria-label={`Read redshirt ${row.name || row.position}`}
+                        value={row.redshirt}
                         onChange={(event) => {
-                          const raw = event.target.value;
-                          if (raw === "") {
-                            setRow(row.id, { seasonsLeft: null });
-                            return;
-                          }
-                          if (!/^\d$/.test(raw)) return;
-                          setRow(row.id, { seasonsLeft: Number(raw) });
+                          const redshirt = event.target.value === "used" || event.target.value === "this-year" ? event.target.value : "none";
+                          setRow(row.id, { redshirt });
                         }}
-                      />
+                      >
+                        <option value="none">Has redshirt</option>
+                        <option value="used">Already used</option>
+                        <option value="this-year">Redshirting this year</option>
+                      </select>
                     </td>
                     <td>
                       <button type="button" className="ghost-btn" onClick={() => setRows((current) => current?.filter((item) => item.id !== row.id) ?? null)}>

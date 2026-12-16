@@ -14,14 +14,23 @@ LT
 Chris Young 79
 `;
 
+test("a redshirt class is years after this season, and a used redshirt", () => {
+  const rows = parseDepthChart("QB Sam Brooks 86 R-SR\nWR Ty Wells 90 RS");
+  assert.equal(rows[0]?.seasonsLeft, 0);
+  assert.equal(rows[0]?.redshirt, "used");
+  assert.equal(rows[1]?.name, "Ty Wells");
+  assert.equal(rows[1]?.redshirt, "this-year");
+  assert.equal(rows[1]?.seasonsLeft, null);
+});
+
 test("a depth chart picture's text becomes players in order", () => {
   const rows = parseDepthChart(chart);
   assert.deepEqual(
     rows.map((row) => [row.position, row.depth, row.name, row.overall, row.seasonsLeft]),
     [
-      ["QB", 1, "John Smith", "88", 1],
-      ["QB", 2, "Pat Jones", "76", 3],
-      ["HB", 1, "Mike Hill", "91", 2],
+      ["QB", 1, "John Smith", "88", 0],
+      ["QB", 2, "Pat Jones", "76", 2],
+      ["HB", 1, "Mike Hill", "91", 1],
       ["WR", 1, "Alex Lee", "84", null],
       ["LT", 1, "Chris Young", "79", null],
     ],
@@ -71,6 +80,7 @@ function player(id: string, position: string, name: string, extra: Partial<Roste
     nil: "",
     overall: "",
     seasonsLeft: null,
+    redshirt: "none",
     depth: 1,
     committedNext: false,
     portal: false,
