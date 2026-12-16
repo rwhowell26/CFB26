@@ -12,6 +12,7 @@ import {
   addPlayoffGame,
   addPlayoffYear,
   addRecord,
+  addRecruit,
   addTrophy,
   applyScore,
   coachBoard,
@@ -19,18 +20,25 @@ import {
   displayTrophies,
   focusSeason,
   formatMark,
+  markDeparture,
   markVsCoach,
   markVsTeam,
+  patchPlayerStory,
   patchSeason,
+  playerHappened,
+  playerOrigin,
   recordBoard,
+  recruitingBoard,
   rosterColumns,
+  seasonCoachName,
+  seasonHeader,
   seasonMark,
-  seasonTitle,
   setOpponent,
   schedulePaint,
   schedulePlayoffs,
   winPct,
   type BookGame,
+  type Departure,
   type PlayoffGame,
   type RosterPlayer,
   type SeasonAward,
@@ -114,57 +122,6 @@ export function SeasonBook({ state, update }: { state: DynastyState; update: Upd
       </div>
     </div>
     <div className="book">
-      <section className="book-banner" aria-label="This season">
-        <p className="book-kicker">{season.year}</p>
-        <h2>{seasonTitle(season)}</h2>
-        <p className="book-record">
-          Next season snapshots this roster, takes one year of eligibility off players who played, and brings in anyone marked for next year.
-        </p>
-        <div className="book-picks">
-          <label>
-            Team
-            <select
-              aria-label="Team"
-              value={season.teamId}
-              onChange={(event) =>
-                update((current) => patchSeason(current, season.id, (item) => ({ ...item, teamId: event.target.value })))
-              }
-            >
-              <option value="">Select a team</option>
-              {CONFERENCES.map((conference) => (
-                <optgroup key={conference} label={conference}>
-                  {TEAMS.filter((item) => item.conference === conference).map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.full}
-                    </option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-          <label>
-            Role
-            <select
-              aria-label="Role"
-              value={season.role}
-              onChange={(event) =>
-                update((current) =>
-                  patchSeason(current, season.id, (item) => ({ ...item, role: event.target.value as CoachRole })),
-                )
-              }
-            >
-              <option value="HC">HC</option>
-              <option value="OC">OC</option>
-              <option value="DC">DC</option>
-            </select>
-          </label>
-          <YearField
-            year={season.year}
-            onChange={(year) => update((current) => patchSeason(current, season.id, (item) => ({ ...item, year })))}
-          />
-        </div>
-      </section>
-
       {tab === "records" ? <RecordsTab state={state} seasonId={season.id} update={update} /> : null}
       {tab === "teams" ? <TeamBoard state={state} /> : null}
       {tab === "coaches" ? <CoachesTab state={state} /> : null}
@@ -183,6 +140,7 @@ function RecordsTab({ state, seasonId, update }: { state: DynastyState; seasonId
   const [selectedId, setSelectedId] = useState(season.games[0]?.id ?? "");
   const selected = season.games.find((game) => game.id === selectedId) ?? season.games[0];
   const mark = seasonMark(season);
+  const header = seasonHeader(season);
   const teamMark = selected ? markVsTeam(state.seasons, selected) : { wins: 0, losses: 0 };
   const coachMark = selected ? markVsCoach(state.seasons, selected.opponentCoach) : { wins: 0, losses: 0 };
 
@@ -192,6 +150,76 @@ function RecordsTab({ state, seasonId, update }: { state: DynastyState; seasonId
 
   return (
     <div className="book-stack">
+      <section className="book-banner" aria-label="This season">
+        <dl className="book-header-facts">
+          <div>
+            <dt>Team</dt>
+            <dd>{header.team}</dd>
+          </div>
+          <div>
+            <dt>Record</dt>
+            <dd>{header.record}</dd>
+          </div>
+          <div>
+            <dt>Coach</dt>
+            <dd>{header.coach || "—"}</dd>
+          </div>
+          <div>
+            <dt>Year</dt>
+            <dd>{header.year}</dd>
+          </div>
+        </dl>
+        <div className="book-picks">
+          <label>
+            Team
+            <select
+              aria-label="Team"
+              value={season.teamId}
+              onChange={(event) => patch((item) => ({ ...item, teamId: event.target.value }))}
+            >
+              <option value="">Select a team</option>
+              {CONFERENCES.map((conference) => (
+                <optgroup key={conference} label={conference}>
+                  {TEAMS.filter((item) => item.conference === conference).map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.full}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <label>
+            Role
+            <select
+              aria-label="Role"
+              value={season.role}
+              onChange={(event) => patch((item) => ({ ...item, role: event.target.value as CoachRole }))}
+            >
+              <option value="HC">HC</option>
+              <option value="OC">OC</option>
+              <option value="DC">DC</option>
+            </select>
+          </label>
+          <label>
+            Coach
+            <input
+              aria-label="Coach name"
+              placeholder="Coach"
+              value={seasonCoachName(season)}
+              onChange={(event) => {
+                const name = event.target.value;
+                patch((item) => {
+                  if (item.role === "OC") return { ...item, oc: name };
+                  if (item.role === "DC") return { ...item, dc: name };
+                  return { ...item, hc: name };
+                });
+              }}
+            />
+          </label>
+          <YearField year={season.year} onChange={(year) => patch((item) => ({ ...item, year }))} />
+        </div>
+      </section>
       <div className="book-schedule">
         <section className="panel" aria-label="Schedule">
           <div className="panel-header">
@@ -574,6 +602,7 @@ function RosterTab({ state, season, archive, update }: { state: DynastyState; se
                 };
               })
             }
+            onLeave={(id, departure) => update((currentState) => markDeparture(currentState, id, departure))}
           />
         </section>
         <DepthChartRead
@@ -598,7 +627,7 @@ function RosterTab({ state, season, archive, update }: { state: DynastyState; se
       <section className="panel" aria-label="Current roster">
         <div className="panel-header">
           <h2>Roster</h2>
-          <p>Full depth chart by position, with NIL and years of eligibility left. Eligibility drops by one when you advance the season.</p>
+          <p>Full depth chart by position, with NIL and years of eligibility left. Left records the school he transferred to, or the round he was drafted. Eligibility drops by one when you advance the season.</p>
         </div>
         <RosterTable
           players={current}
@@ -611,28 +640,21 @@ function RosterTab({ state, season, archive, update }: { state: DynastyState; se
               roster: [...currentState.roster, blankPlayer(position, nextDepth(currentState.roster.filter((player) => !player.committedNext), position))],
             }))
           }
+          onLeave={(id, departure) => update((currentState) => markDeparture(currentState, id, departure))}
         />
       </section>
 
       <section className="panel" aria-label="Next season">
         <div className="panel-header">
           <h2>Committed for next season</h2>
-          <p>Recruits and portal players stay off the current roster until you hit Next season.</p>
+          <p>High school recruits and transfer-portal players stay off the current roster until you hit Next season. A portal player keeps the school he came from.</p>
         </div>
         <RosterTable
           players={incoming}
           onChange={patchPlayer}
           onRemove={(id) => update((currentState) => ({ ...currentState, roster: currentState.roster.filter((player) => player.id !== id) }))}
           onShift={(id, direction) => update((currentState) => ({ ...currentState, roster: shiftDepth(currentState.roster, id, direction) }))}
-          onAdd={(position, portal) =>
-            update((currentState) => ({
-              ...currentState,
-              roster: [
-                ...currentState.roster,
-                { ...blankPlayer(position, nextDepth(currentState.roster.filter((player) => player.committedNext), position)), committedNext: true, portal: portal === true },
-              ],
-            }))
-          }
+          onAdd={(position, kind) => update((currentState) => addRecruit(currentState, position, kind ?? "high-school"))}
           committed
         />
       </section>
@@ -653,6 +675,9 @@ function blankPlayer(position: string, depth: number): RosterPlayer {
     depth,
     committedNext: false,
     portal: false,
+    fromSchool: "",
+    classYear: null,
+    departure: null,
   };
 }
 
@@ -688,23 +713,29 @@ function DepthSummary({ players }: { players: RosterPlayer[] }) {
   );
 }
 
+const DRAFT_ROUNDS = ["1", "2", "3", "4", "5", "6", "7"] as const;
+
 function RosterTable({
   players,
   onChange,
   onRemove,
   onShift,
   onAdd,
+  onLeave,
   committed = false,
 }: {
   players: RosterPlayer[];
   onChange: (id: string, recipe: (player: RosterPlayer) => RosterPlayer) => void;
   onRemove: (id: string) => void;
   onShift: (id: string, direction: -1 | 1) => void;
-  onAdd: (position: string, portal?: boolean) => void;
+  onAdd: (position: string, kind?: "high-school" | "portal") => void;
+  onLeave?: (id: string, departure: Departure) => void;
   committed?: boolean;
 }) {
   const [position, setPosition] = useState("QB");
+  const [leavingId, setLeavingId] = useState<string | null>(null);
   const groups = chartGroups(players);
+  const columns = 8;
   return (
     <>
       {groups.length === 0 ? <p>Nobody on this depth chart yet.</p> : null}
@@ -719,89 +750,35 @@ function RosterTable({
                 <th>NIL</th>
                 <th>OVR</th>
                 <th>Years left</th>
-                {committed ? <th>Portal</th> : null}
+                <th>Came from</th>
                 <th></th>
               </tr>
             </thead>
             {groups.map((group) => (
               <tbody key={group.position}>
                 <tr>
-                  <th colSpan={committed ? 8 : 7} scope="colgroup">
+                  <th colSpan={columns} scope="colgroup">
                     {group.position}
                   </th>
                 </tr>
                 {group.players.map((player) => (
-                  <tr key={player.id}>
-                    <td>{player.depth}</td>
-                    <td>
-                      <select
-                        aria-label={`Position for ${player.name || "player"}`}
-                        value={player.position}
-                        onChange={(event) => {
-                          const next = event.target.value;
-                          onChange(player.id, (item) => ({ ...item, position: next, depth: nextDepth(players.filter((other) => other.id !== player.id), next) }));
-                        }}
-                      >
-                        {((CHART_POSITIONS as readonly string[]).includes(player.position)
-                          ? CHART_POSITIONS
-                          : [player.position, ...CHART_POSITIONS]
-                        ).map((spot) => (
-                          <option key={spot} value={spot}>
-                            {spot}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    <td>
-                      <input aria-label={`Name for ${player.position}`} value={player.name} placeholder="Player" onChange={(event) => onChange(player.id, (item) => ({ ...item, name: event.target.value }))} />
-                    </td>
-                    <td>
-                      <input aria-label={`NIL for ${player.name || "player"}`} value={player.nil} placeholder="NIL" onChange={(event) => onChange(player.id, (item) => ({ ...item, nil: event.target.value }))} />
-                    </td>
-                    <td>
-                      <input aria-label={`Overall for ${player.name || "player"}`} value={player.overall} placeholder="OVR" onChange={(event) => onChange(player.id, (item) => ({ ...item, overall: event.target.value }))} />
-                    </td>
-                    <td>
-                      <input
-                        aria-label={`Years left for ${player.name || "player"}`}
-                        inputMode="numeric"
-                        value={player.seasonsLeft ?? ""}
-                        placeholder="—"
-                        onChange={(event) => {
-                          const raw = event.target.value;
-                          if (raw === "") {
-                            onChange(player.id, (item) => ({ ...item, seasonsLeft: null }));
-                            return;
-                          }
-                          if (!/^\d$/.test(raw)) return;
-                          onChange(player.id, (item) => ({ ...item, seasonsLeft: Number(raw) }));
-                        }}
-                      />
-                    </td>
-                    {committed ? (
-                      <td>
-                        <input
-                          type="checkbox"
-                          aria-label={`Portal for ${player.name || "player"}`}
-                          checked={player.portal}
-                          onChange={(event) => onChange(player.id, (item) => ({ ...item, portal: event.target.checked }))}
-                        />
-                      </td>
-                    ) : null}
-                    <td>
-                      <div className="top-actions">
-                        <button type="button" className="ghost-btn" aria-label={`Move ${player.name || player.position} up`} onClick={() => onShift(player.id, -1)}>
-                          Up
-                        </button>
-                        <button type="button" className="ghost-btn" aria-label={`Move ${player.name || player.position} down`} onClick={() => onShift(player.id, 1)}>
-                          Down
-                        </button>
-                        <button type="button" className="ghost-btn" onClick={() => onRemove(player.id)}>
-                          Remove
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                  <PlayerRow
+                    key={player.id}
+                    player={player}
+                    players={players}
+                    committed={committed}
+                    leaving={leavingId === player.id}
+                    onChange={onChange}
+                    onRemove={onRemove}
+                    onShift={onShift}
+                    onLeave={onLeave}
+                    onStartLeave={() => setLeavingId(player.id)}
+                    onCancelLeave={() => setLeavingId(null)}
+                    onSaveLeave={(departure) => {
+                      onLeave?.(player.id, departure);
+                      setLeavingId(null);
+                    }}
+                  />
                 ))}
               </tbody>
             ))}
@@ -819,16 +796,220 @@ function RosterTable({
             ))}
           </select>
         </label>
-        <button type="button" className="ghost-btn" onClick={() => onAdd(position, false)}>
-          {committed ? "Add recruit" : "Add player"}
-        </button>
         {committed ? (
-          <button type="button" className="ghost-btn" onClick={() => onAdd(position, true)}>
-            Add portal player
+          <>
+            <button type="button" className="ghost-btn" onClick={() => onAdd(position, "high-school")}>
+              Add high school recruit
+            </button>
+            <button type="button" className="ghost-btn" onClick={() => onAdd(position, "portal")}>
+              Add portal player
+            </button>
+          </>
+        ) : (
+          <button type="button" className="ghost-btn" onClick={() => onAdd(position)}>
+            Add player
           </button>
-        ) : null}
+        )}
       </div>
     </>
+  );
+}
+
+function PlayerRow({
+  player,
+  players,
+  committed,
+  leaving,
+  onChange,
+  onRemove,
+  onShift,
+  onLeave,
+  onStartLeave,
+  onCancelLeave,
+  onSaveLeave,
+}: {
+  player: RosterPlayer;
+  players: RosterPlayer[];
+  committed: boolean;
+  leaving: boolean;
+  onChange: (id: string, recipe: (player: RosterPlayer) => RosterPlayer) => void;
+  onRemove: (id: string) => void;
+  onShift: (id: string, direction: -1 | 1) => void;
+  onLeave?: (id: string, departure: Departure) => void;
+  onStartLeave: () => void;
+  onCancelLeave: () => void;
+  onSaveLeave: (departure: Departure) => void;
+}) {
+  return (
+    <>
+      <tr>
+        <td>{player.depth}</td>
+        <td>
+          <select
+            aria-label={`Position for ${player.name || "player"}`}
+            value={player.position}
+            onChange={(event) => {
+              const next = event.target.value;
+              onChange(player.id, (item) => ({ ...item, position: next, depth: nextDepth(players.filter((other) => other.id !== player.id), next) }));
+            }}
+          >
+            {((CHART_POSITIONS as readonly string[]).includes(player.position) ? CHART_POSITIONS : [player.position, ...CHART_POSITIONS]).map((spot) => (
+              <option key={spot} value={spot}>
+                {spot}
+              </option>
+            ))}
+          </select>
+        </td>
+        <td>
+          <input aria-label={`Name for ${player.position}`} value={player.name} placeholder="Player" onChange={(event) => onChange(player.id, (item) => ({ ...item, name: event.target.value }))} />
+        </td>
+        <td>
+          <input aria-label={`NIL for ${player.name || "player"}`} value={player.nil} placeholder="NIL" onChange={(event) => onChange(player.id, (item) => ({ ...item, nil: event.target.value }))} />
+        </td>
+        <td>
+          <input aria-label={`Overall for ${player.name || "player"}`} value={player.overall} placeholder="OVR" onChange={(event) => onChange(player.id, (item) => ({ ...item, overall: event.target.value }))} />
+        </td>
+        <td>
+          <input
+            aria-label={`Years left for ${player.name || "player"}`}
+            inputMode="numeric"
+            value={player.seasonsLeft ?? ""}
+            placeholder="—"
+            onChange={(event) => {
+              const raw = event.target.value;
+              if (raw === "") {
+                onChange(player.id, (item) => ({ ...item, seasonsLeft: null }));
+                return;
+              }
+              if (!/^\d$/.test(raw)) return;
+              onChange(player.id, (item) => ({ ...item, seasonsLeft: Number(raw) }));
+            }}
+          />
+        </td>
+        <td>
+          {committed ? (
+            <div className="book-from">
+              <select
+                aria-label={`Recruit path for ${player.name || "player"}`}
+                value={player.portal ? "portal" : "high-school"}
+                onChange={(event) => onChange(player.id, (item) => ({ ...item, portal: event.target.value === "portal", fromSchool: event.target.value === "portal" ? item.fromSchool : "" }))}
+              >
+                <option value="high-school">High school</option>
+                <option value="portal">Transfer portal</option>
+              </select>
+              {player.portal ? (
+                <SchoolSelect label={`School ${player.name || "player"} transferred from`} value={player.fromSchool} onChange={(fromSchool) => onChange(player.id, (item) => ({ ...item, fromSchool }))} />
+              ) : null}
+            </div>
+          ) : player.portal ? (
+            <SchoolSelect label={`School ${player.name || "player"} transferred from`} value={player.fromSchool} onChange={(fromSchool) => onChange(player.id, (item) => ({ ...item, fromSchool }))} />
+          ) : player.classYear != null ? (
+            "High school"
+          ) : (
+            "—"
+          )}
+        </td>
+        <td>
+          <div className="top-actions">
+            <button type="button" className="ghost-btn" aria-label={`Move ${player.name || player.position} up`} onClick={() => onShift(player.id, -1)}>
+              Up
+            </button>
+            <button type="button" className="ghost-btn" aria-label={`Move ${player.name || player.position} down`} onClick={() => onShift(player.id, 1)}>
+              Down
+            </button>
+            {onLeave ? (
+              <button type="button" className="ghost-btn" aria-label={`Record why ${player.name || "player"} left`} onClick={onStartLeave}>
+                Left
+              </button>
+            ) : null}
+            <button type="button" className="ghost-btn" onClick={() => onRemove(player.id)}>
+              Remove
+            </button>
+          </div>
+        </td>
+      </tr>
+      {leaving && onLeave ? (
+        <tr>
+          <td colSpan={8}>
+            <LeaveForm name={player.name || "player"} onCancel={onCancelLeave} onSave={onSaveLeave} />
+          </td>
+        </tr>
+      ) : null}
+    </>
+  );
+}
+
+function LeaveForm({ name, onCancel, onSave }: { name: string; onCancel: () => void; onSave: (departure: Departure) => void }) {
+  const [why, setWhy] = useState<"school" | "draft">("school");
+  const [school, setSchool] = useState("");
+  const [round, setRound] = useState<string>(DRAFT_ROUNDS[0]);
+  return (
+    <div className="top-actions">
+      <label>
+        Why {name} left
+        <select aria-label={`Why ${name} left`} value={why} onChange={(event) => setWhy(event.target.value === "draft" ? "draft" : "school")}>
+          <option value="school">Transferred to a school</option>
+          <option value="draft">Drafted</option>
+        </select>
+      </label>
+      {why === "school" ? (
+        <SchoolSelect label={`School ${name} transferred to`} value={school} onChange={setSchool} />
+      ) : (
+        <label>
+          Round
+          <select aria-label={`Draft round for ${name}`} value={round} onChange={(event) => setRound(event.target.value)}>
+            {DRAFT_ROUNDS.map((item) => (
+              <option key={item} value={item}>
+                Round {item}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <button
+        type="button"
+        className="ghost-btn"
+        onClick={() => {
+          if (why === "school") {
+            if (!school) return;
+            onSave({ kind: "school", school });
+            return;
+          }
+          onSave({ kind: "draft", round });
+        }}
+      >
+        Save
+      </button>
+      <button type="button" className="ghost-btn" onClick={onCancel}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+function SchoolSelect({ label, value, onChange }: { label: string; value: string; onChange: (school: string) => void }) {
+  const match = TEAMS.find((team) => team.full === value || team.name === value);
+  return (
+    <select
+      aria-label={label}
+      value={match?.id ?? (value ? "custom" : "")}
+      onChange={(event) => {
+        const team = teamById(event.target.value);
+        onChange(team?.name ?? "");
+      }}
+    >
+      <option value="">School</option>
+      {value && !match ? <option value="custom">{value}</option> : null}
+      {CONFERENCES.map((conference) => (
+        <optgroup key={conference} label={conference}>
+          {TEAMS.filter((team) => team.conference === conference).map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
   );
 }
 
@@ -939,42 +1120,104 @@ function PlayoffsTab({ state, update }: { state: DynastyState; update: Update })
 
 function HistoryTab({ state, update }: { state: DynastyState; update: Update }) {
   const columns = rosterColumns(state);
+  const classes = recruitingBoard(state);
   return (
-    <section className="panel" aria-label="Roster history">
-      <div className="panel-header">
-        <h2>Roster history</h2>
-        <p>The current roster and anyone committed for next season. A past season stays as it was when you moved on.</p>
-      </div>
-      <div className="book-year-cols">
-        {columns.map((column) => (
-          <div key={column.key}>
-            <h3>{column.title}</h3>
-            {column.players.length === 0 ? <p>Nobody on this roster yet.</p> : null}
-            <ul className="book-depth-list">
-              {column.players.map((player) => (
-                <li key={player.id}>
-                  <input
-                    aria-label={`${column.title} position`}
-                    value={player.position}
-                    onChange={(event) => setColumnPlayer(update, column, player.id, { position: event.target.value })}
-                  />
-                  <input
-                    aria-label={`${column.title} player`}
-                    value={player.name}
-                    onChange={(event) => setColumnPlayer(update, column, player.id, { name: event.target.value })}
-                  />
-                  <input
-                    aria-label={`${column.title} overall`}
-                    value={player.overall}
-                    onChange={(event) => setColumnPlayer(update, column, player.id, { overall: event.target.value })}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-    </section>
+    <div className="book-stack">
+      <section className="panel" aria-label="Recruiting classes">
+        <div className="panel-header">
+          <h2>Recruiting classes</h2>
+          <p>Each class stays here, including the school a portal player came from and what happened after he left.</p>
+        </div>
+        {classes.length === 0 ? <p>No recruiting class yet. Add a high school recruit or a portal player in Roster management.</p> : null}
+        <div className="book-year-cols">
+          {classes.map((group) => (
+            <div key={group.key}>
+              <h3>{group.title}</h3>
+              <ul className="book-depth-list">
+                {group.players.map((player) => (
+                  <li key={player.id}>
+                    <strong>{player.name || "Unnamed"}</strong>
+                    <span>
+                      {player.position}
+                      {playerOrigin(player) ? ` · ${playerOrigin(player)}` : ""}
+                    </span>
+                    <span>{playerHappened(player)}</span>
+                    {player.portal ? (
+                      <SchoolSelect
+                        label={`School ${player.name || "player"} transferred from`}
+                        value={player.fromSchool}
+                        onChange={(fromSchool) => update((current) => patchPlayerStory(current, player.id, (item) => ({ ...item, fromSchool, portal: true })))}
+                      />
+                    ) : null}
+                    {player.departure?.kind === "school" ? (
+                      <SchoolSelect
+                        label={`School ${player.name || "player"} transferred to`}
+                        value={player.departure.school}
+                        onChange={(school) =>
+                          update((current) => patchPlayerStory(current, player.id, (item) => ({ ...item, departure: { kind: "school", school } })))
+                        }
+                      />
+                    ) : null}
+                    {player.departure?.kind === "draft" ? (
+                      <select
+                        aria-label={`Draft round for ${player.name || "player"}`}
+                        value={player.departure.round}
+                        onChange={(event) =>
+                          update((current) => patchPlayerStory(current, player.id, (item) => ({ ...item, departure: { kind: "draft", round: event.target.value } })))
+                        }
+                      >
+                        {DRAFT_ROUNDS.map((round) => (
+                          <option key={round} value={round}>
+                            Round {round}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel" aria-label="Roster history">
+        <div className="panel-header">
+          <h2>Roster history</h2>
+          <p>The current roster and anyone committed for next season. A past season stays as it was when you moved on.</p>
+        </div>
+        <div className="book-year-cols">
+          {columns.map((column) => (
+            <div key={column.key}>
+              <h3>{column.title}</h3>
+              {column.players.length === 0 ? <p>Nobody on this roster yet.</p> : null}
+              <ul className="book-depth-list">
+                {column.players.map((player) => (
+                  <li key={player.id}>
+                    <input
+                      aria-label={`${column.title} position`}
+                      value={player.position}
+                      onChange={(event) => setColumnPlayer(update, column, player.id, { position: event.target.value })}
+                    />
+                    <input
+                      aria-label={`${column.title} player`}
+                      value={player.name}
+                      onChange={(event) => setColumnPlayer(update, column, player.id, { name: event.target.value })}
+                    />
+                    <input
+                      aria-label={`${column.title} overall`}
+                      value={player.overall}
+                      onChange={(event) => setColumnPlayer(update, column, player.id, { overall: event.target.value })}
+                    />
+                    {playerOrigin(player) ? <span>{playerOrigin(player)}</span> : null}
+                    {player.departure ? <span>{playerHappened(player)}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }
 

@@ -1,7 +1,7 @@
 /** Blank season book in the shape of the old dynasty sheet. No prior results live here. */
 
 import type { CoachRole, DynastyState } from "./dynasty";
-import { chartPosition, numberDepth } from "./depth-chart";
+import { chartPosition, nextDepth, numberDepth } from "./depth-chart";
 import { CONFERENCES, teamById, TEAMS, type CollegeTeam } from "./teams";
 
 export type GameSiteMark = "" | "vs" | "at";
@@ -56,7 +56,14 @@ export type RosterPlayer = {
   /** Joins the roster only when the season rolls. */
   committedNext: boolean;
   portal: boolean;
+  /** School a portal player transferred from. */
+  fromSchool: string;
+  /** Year the player joins, for the recruiting class. */
+  classYear: number | null;
+  departure: Departure | null;
 };
+
+export type Departure = { kind: "school"; school: string } | { kind: "draft"; round: string };
 
 export type RosterSnapshot = {
   year: number;
@@ -294,6 +301,138 @@ export function seasonTitle(season: SeasonLog): string {
   const mark = seasonMark(season);
   const name = team?.full ?? "Select a team";
   return `${name} (${formatMark(mark.overall)}) (${formatMark(mark.conference)}) ${season.role}`;
+}
+
+export function seasonCoachName(season: SeasonLog): string {
+  if (season.role === "OC") return season.oc;
+  if (season.role === "DC") return season.dc;
+  return season.hc;
+}
+
+/** Team, record, coach, and year for the first tab. */
+export function seasonHeader(season: SeasonLog): { team: string; record: string; coach: string; year: number } {
+  const team = teamById(season.teamId);
+  return {
+    team: team?.full ?? "Select a team",
+    record: formatMark(seasonMark(season).overall),
+    coach: seasonCoachName(season),
+    year: season.year,
+  };
+}
+
+export function addRecruit(state: DynastyState, position: string, kind: "high-school" | "portal"): DynastyState {
+  const year = state.seasons[state.seasons.length - 1]?.year ?? FIRST_YEAR;
+  const player: RosterPlayer = {
+    id: crypto.randomUUID(),
+    position,
+    name: "",
+    nil: "",
+    overall: "",
+    seasonsLeft: null,
+    depth: nextDepth(
+      state.roster.filter((item) => item.committedNext),
+      position,
+    ),
+    committedNext: true,
+    portal: kind === "portal",
+    fromSchool: "",
+    classYear: year + 1,
+    departure: null,
+  };
+  return { ...state, roster: [...state.roster, player] };
+}
+
+export function markDeparture(state: DynastyState, playerId: string, departure: Departure): DynastyState {
+  const live = state.roster.find((player) => player.id === playerId);
+  if (live) {
+    const gone = { ...live, departure, committedNext: false };
+    return {
+      ...state,
+      roster: state.roster.filter((player) => player.id !== playerId),
+      departed: upsertPlayer(state.departed, gone),
+    };
+  }
+  const prior = state.rosterHistory.flatMap((snapshot) => snapshot.players).find((player) => player.id === playerId);
+  if (!prior) return state;
+  const gone = { ...prior, departure, committedNext: false };
+  const rosterHistory = state.rosterHistory.map((snapshot) => ({
+    ...snapshot,
+    players: snapshot.players.map((player) => (player.id === playerId ? { ...player, departure } : player)),
+  }));
+  return { ...state, rosterHistory, departed: upsertPlayer(state.departed, gone) };
+}
+
+export function patchPlayerStory(state: DynastyState, playerId: string, recipe: (player: RosterPlayer) => RosterPlayer): DynastyState {
+  const map = (player: RosterPlayer) => (player.id === playerId ? recipe(player) : player);
+  return {
+    ...state,
+    roster: state.roster.map(map),
+    departed: state.departed.map(map),
+    rosterHistory: state.rosterHistory.map((snapshot) => ({ ...snapshot, players: snapshot.players.map(map) })),
+  };
+}
+
+export function playerOrigin(player: RosterPlayer): string {
+  if (player.portal) return player.fromSchool ? `Portal from ${player.fromSchool}` : "Transfer portal";
+  if (player.classYear != null) return "High school";
+  return "";
+}
+
+export function playerHappened(player: RosterPlayer): string {
+  if (player.departure?.kind === "draft") return `Drafted, round ${player.departure.round}`;
+  if (player.departure?.kind === "school") return player.departure.school ? `Transferred to ${player.departure.school}` : "Transferred";
+  if (player.committedNext) return "Committed";
+  return "On the roster";
+}
+
+export type RecruitingClass = { key: string; title: string; players: RosterPlayer[] };
+
+/** Recruiting classes, plus players who left without a class year. */
+export function recruitingBoard(state: DynastyState): RecruitingClass[] {
+  const seen = new Set<string>();
+  const players: RosterPlayer[] = [];
+  const take = (player: RosterPlayer) => {
+    if (seen.has(player.id)) return;
+    if (player.classYear == null && !player.departure) return;
+    seen.add(player.id);
+    players.push(player);
+  };
+  for (const player of state.departed) take(player);
+  for (const player of state.roster) take(player);
+  for (const snapshot of state.rosterHistory) {
+    for (const player of snapshot.players) take(player);
+  }
+  const classes = new Map<number, RosterPlayer[]>();
+  const left: RosterPlayer[] = [];
+  for (const player of players) {
+    if (player.classYear == null) {
+      left.push(player);
+      continue;
+    }
+    const list = classes.get(player.classYear) ?? [];
+    list.push(player);
+    classes.set(player.classYear, list);
+  }
+  const board = [...classes.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([year, list]) => ({
+      key: `class-${year}`,
+      title: `${year} recruiting class`,
+      players: [...list].sort((a, b) => a.name.localeCompare(b.name) || a.position.localeCompare(b.position)),
+    }));
+  if (left.length > 0) {
+    board.push({
+      key: "left",
+      title: "Left the program",
+      players: [...left].sort((a, b) => a.name.localeCompare(b.name)),
+    });
+  }
+  return board;
+}
+
+function upsertPlayer(players: RosterPlayer[], player: RosterPlayer): RosterPlayer[] {
+  const rest = players.filter((item) => item.id !== player.id);
+  return [...rest, player];
 }
 
 export function recordBoard(seasons: SeasonLog[]): RecordColumn[] {
@@ -949,7 +1088,24 @@ function normalizePlayer(input: unknown, fallbackId: string): RosterPlayer {
     depth: typeof raw.depth === "number" && raw.depth >= 1 ? clamp(Math.round(raw.depth), 1, 12) : 0,
     committedNext: raw.committedNext === true,
     portal: raw.portal === true,
+    fromSchool: text(raw.fromSchool),
+    classYear: typeof raw.classYear === "number" && Number.isInteger(raw.classYear) ? clamp(raw.classYear, 2000, 2100) : null,
+    departure: normalizeDeparture(raw.departure),
   };
+}
+
+function normalizeDeparture(input: unknown): Departure | null {
+  if (!input || typeof input !== "object") return null;
+  const raw = input as { kind?: unknown; school?: unknown; round?: unknown };
+  if (raw.kind === "school") {
+    const school = text(raw.school);
+    return school ? { kind: "school", school } : null;
+  }
+  if (raw.kind === "draft") {
+    const round = text(raw.round);
+    return round ? { kind: "draft", round } : null;
+  }
+  return null;
 }
 
 function normalizePlayoffGame(input: unknown, fallbackId: string): PlayoffGame {

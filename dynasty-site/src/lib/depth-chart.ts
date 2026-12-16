@@ -164,6 +164,9 @@ export function draftDepthChart(existing: RosterPlayer[], text: string): RosterP
       depth: row.depth,
       committedNext: false,
       portal: match?.portal ?? false,
+      fromSchool: match?.fromSchool ?? "",
+      classYear: match?.classYear ?? null,
+      departure: match?.departure ?? null,
     };
   });
 }

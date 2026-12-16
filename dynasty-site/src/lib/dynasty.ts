@@ -180,6 +180,8 @@ export type DynastyState = {
   seasons: SeasonLog[];
   coachMarks: CoachMark[];
   roster: RosterPlayer[];
+  /** Players who left, with the school or the draft round. */
+  departed: RosterPlayer[];
   rosterHistory: RosterSnapshot[];
   playoffs: PlayoffYear[];
   trophies: Trophy[];
@@ -228,6 +230,7 @@ export function emptyDynasty(): DynastyState {
     seasons: [blankSeason()],
     coachMarks: [],
     roster: [],
+    departed: [],
     rosterHistory: [],
     playoffs: [],
     trophies: [],
@@ -689,6 +692,7 @@ export function normalizeDynasty(input: unknown): DynastyState {
     seasons,
     coachMarks: normalizeCoachMarks(raw.coachMarks),
     roster: normalizeRoster(raw.roster),
+    departed: normalizeRoster(raw.departed),
     rosterHistory: normalizeRosterHistory(raw.rosterHistory),
     playoffs: normalizePlayoffs(raw.playoffs),
     trophies: normalizeTrophies(raw.trophies),

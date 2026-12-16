@@ -14,6 +14,12 @@ import {
   rosterColumns,
   schedulePaint,
   schedulePlayoffs,
+  addRecruit,
+  markDeparture,
+  playerHappened,
+  playerOrigin,
+  recruitingBoard,
+  seasonHeader,
   seasonMark,
   teamPalette,
 } from "./book";
@@ -127,8 +133,8 @@ test("a score updates the record against that coach and that team", () => {
 test("advancing the season ages eligibility and holds commits until then", () => {
   const state = emptyDynasty();
   state.roster = [
-    { id: "a", position: "QB", name: "Starter", nil: "1", overall: "80", seasonsLeft: 2, depth: 1, committedNext: false, portal: false },
-    { id: "b", position: "WR", name: "Signee", nil: "", overall: "70", seasonsLeft: 4, depth: 1, committedNext: true, portal: true },
+    { id: "a", position: "QB", name: "Starter", nil: "1", overall: "80", seasonsLeft: 2, depth: 1, committedNext: false, portal: false, fromSchool: "", classYear: null, departure: null },
+    { id: "b", position: "WR", name: "Signee", nil: "", overall: "70", seasonsLeft: 4, depth: 1, committedNext: true, portal: true, fromSchool: "Alabama", classYear: 2028, departure: null },
   ];
   const next = addBookSeason(state);
   assert.equal(next.seasons.length, 2);
@@ -152,8 +158,8 @@ test("a season award and a playoff score show up without typing them again", () 
       : game,
   );
   state.roster = [
-    { id: "a", position: "QB", name: "Starter", nil: "", overall: "88", seasonsLeft: 2, depth: 1, committedNext: false, portal: false },
-    { id: "b", position: "WR", name: "Signee", nil: "", overall: "74", seasonsLeft: 4, depth: 1, committedNext: true, portal: false },
+    { id: "a", position: "QB", name: "Starter", nil: "", overall: "88", seasonsLeft: 2, depth: 1, committedNext: false, portal: false, fromSchool: "", classYear: null, departure: null },
+    { id: "b", position: "WR", name: "Signee", nil: "", overall: "74", seasonsLeft: 4, depth: 1, committedNext: true, portal: false, fromSchool: "", classYear: 2028, departure: null },
   ];
   const titles = displayTrophies(state).map((trophy) => `${trophy.title}:${trophy.player}`);
   assert.ok(titles.includes("Heisman:Smith"));
@@ -194,6 +200,53 @@ test("opponent choices are FBS schools", () => {
   assert.ok(TEAMS.length > 100);
   assert.ok(TEAMS.every((team) => (CONFERENCES as readonly string[]).includes(team.conference)));
   assert.equal(TEAMS.some((team) => team.name === "North Dakota State"), false);
+});
+
+test("the first-tab header is the team, the record, the coach, and the year", () => {
+  const season = blankSeason(2027, "s");
+  season.teamId = "251";
+  season.hc = "Sark";
+  season.games[0] = { ...season.games[0], opponent: "Oklahoma", result: "W" };
+  const header = seasonHeader(season);
+  assert.equal(header.team, "Texas Longhorns");
+  assert.equal(header.record, "1-0");
+  assert.equal(header.coach, "Sark");
+  assert.equal(header.year, 2027);
+  season.role = "OC";
+  season.oc = "Reed";
+  assert.equal(seasonHeader(season).coach, "Reed");
+});
+
+test("a recruiting class keeps the portal school and what happened to each player", () => {
+  let state = emptyDynasty();
+  state = addRecruit(state, "WR", "portal");
+  state = addRecruit(state, "QB", "high-school");
+  const portalId = state.roster.find((player) => player.portal)?.id ?? "";
+  const localId = state.roster.find((player) => !player.portal)?.id ?? "";
+  state = {
+    ...state,
+    roster: state.roster.map((player) => {
+      if (player.id === portalId) return { ...player, name: "Portal Kid", fromSchool: "Alabama" };
+      if (player.id === localId) return { ...player, name: "Local" };
+      return player;
+    }),
+  };
+  assert.equal(state.roster[0]?.classYear, state.seasons[0].year + 1);
+  state = addBookSeason(state);
+  state = markDeparture(state, portalId, { kind: "school", school: "Georgia" });
+  assert.equal(state.roster.some((player) => player.id === portalId), false);
+  assert.equal(state.departed[0]?.fromSchool, "Alabama");
+  const board = recruitingBoard(state);
+  const klass = board.find((item) => item.title.endsWith("recruiting class"));
+  const gone = klass?.players.find((player) => player.name === "Portal Kid");
+  const stayed = klass?.players.find((player) => player.name === "Local");
+  assert.equal(playerOrigin(gone!), "Portal from Alabama");
+  assert.equal(playerHappened(gone!), "Transferred to Georgia");
+  assert.equal(playerOrigin(stayed!), "High school");
+  assert.equal(playerHappened(stayed!), "On the roster");
+  state = markDeparture(state, localId, { kind: "draft", round: "2" });
+  const after = recruitingBoard(state).find((item) => item.title.endsWith("recruiting class"));
+  assert.equal(playerHappened(after?.players.find((player) => player.name === "Local")!), "Drafted, round 2");
 });
 
 test("an older backup opens as a blank book", () => {

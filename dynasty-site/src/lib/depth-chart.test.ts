@@ -74,6 +74,9 @@ function player(id: string, position: string, name: string, extra: Partial<Roste
     depth: 1,
     committedNext: false,
     portal: false,
+    fromSchool: "",
+    classYear: null,
+    departure: null,
     ...extra,
   };
 }
