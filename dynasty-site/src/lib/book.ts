@@ -1,6 +1,7 @@
 /** Blank season book in the shape of the old dynasty sheet. No prior results live here. */
 
 import type { CoachRole, DynastyState } from "./dynasty";
+import { chartPosition, numberDepth } from "./depth-chart";
 import { CONFERENCES, teamById, TEAMS, type CollegeTeam } from "./teams";
 
 export type GameSiteMark = "" | "vs" | "at";
@@ -50,6 +51,8 @@ export type RosterPlayer = {
   overall: string;
   /** Seasons of eligibility still left. Null until you set it. */
   seasonsLeft: number | null;
+  /** 1 is the starter at this position. */
+  depth: number;
   /** Joins the roster only when the season rolls. */
   committedNext: boolean;
   portal: boolean;
@@ -798,7 +801,7 @@ export function normalizeSeasons(input: unknown, school: string): SeasonLog[] {
 
 export function normalizeRoster(input: unknown): RosterPlayer[] {
   if (!Array.isArray(input)) return [];
-  return input.slice(0, 240).map((item, index) => normalizePlayer(item, `player-${index + 1}`));
+  return numberDepth(input.slice(0, 240).map((item, index) => normalizePlayer(item, `player-${index + 1}`)));
 }
 
 export function normalizeRosterHistory(input: unknown): RosterSnapshot[] {
@@ -938,11 +941,12 @@ function normalizePlayer(input: unknown, fallbackId: string): RosterPlayer {
   const left = raw.seasonsLeft;
   return {
     id: text(raw.id) || fallbackId,
-    position: text(raw.position),
+    position: chartPosition(text(raw.position)),
     name: text(raw.name),
     nil: text(raw.nil),
     overall: text(raw.overall),
     seasonsLeft: typeof left === "number" && Number.isInteger(left) ? clamp(left, 0, 8) : null,
+    depth: typeof raw.depth === "number" && raw.depth >= 1 ? clamp(Math.round(raw.depth), 1, 12) : 0,
     committedNext: raw.committedNext === true,
     portal: raw.portal === true,
   };

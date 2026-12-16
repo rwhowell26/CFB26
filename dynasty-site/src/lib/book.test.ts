@@ -127,8 +127,8 @@ test("a score updates the record against that coach and that team", () => {
 test("advancing the season ages eligibility and holds commits until then", () => {
   const state = emptyDynasty();
   state.roster = [
-    { id: "a", position: "QB", name: "Starter", nil: "1", overall: "80", seasonsLeft: 2, committedNext: false, portal: false },
-    { id: "b", position: "WR", name: "Signee", nil: "", overall: "70", seasonsLeft: 4, committedNext: true, portal: true },
+    { id: "a", position: "QB", name: "Starter", nil: "1", overall: "80", seasonsLeft: 2, depth: 1, committedNext: false, portal: false },
+    { id: "b", position: "WR", name: "Signee", nil: "", overall: "70", seasonsLeft: 4, depth: 1, committedNext: true, portal: true },
   ];
   const next = addBookSeason(state);
   assert.equal(next.seasons.length, 2);
@@ -152,8 +152,8 @@ test("a season award and a playoff score show up without typing them again", () 
       : game,
   );
   state.roster = [
-    { id: "a", position: "QB", name: "Starter", nil: "", overall: "88", seasonsLeft: 2, committedNext: false, portal: false },
-    { id: "b", position: "WR", name: "Signee", nil: "", overall: "74", seasonsLeft: 4, committedNext: true, portal: false },
+    { id: "a", position: "QB", name: "Starter", nil: "", overall: "88", seasonsLeft: 2, depth: 1, committedNext: false, portal: false },
+    { id: "b", position: "WR", name: "Signee", nil: "", overall: "74", seasonsLeft: 4, depth: 1, committedNext: true, portal: false },
   ];
   const titles = displayTrophies(state).map((trophy) => `${trophy.title}:${trophy.player}`);
   assert.ok(titles.includes("Heisman:Smith"));

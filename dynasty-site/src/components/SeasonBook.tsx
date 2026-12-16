@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DepthChartRead } from "@/components/DepthChartRead";
 import { TrophyArt } from "@/components/TrophyArt";
+import { CHART_POSITIONS, applyDepthRoster, chartGroups, nextDepth, shiftDepth } from "@/lib/depth-chart";
 import {
   PLAYOFF_ROUNDS,
-  ROSTER_POSITIONS,
   TROPHY_CATALOG,
   addAward,
   addBookSeason,
@@ -30,7 +31,6 @@ import {
   schedulePlayoffs,
   winPct,
   type BookGame,
-  type DepthSlot,
   type PlayoffGame,
   type RosterPlayer,
   type SeasonAward,
@@ -338,11 +338,9 @@ function RecordsTab({ state, seasonId, update }: { state: DynastyState; seasonId
       <section className="panel" aria-label="Depth chart">
         <div className="panel-header">
           <h2>Depth chart</h2>
+          <p>The roster for this season, in depth order. Change players in Roster management.</p>
         </div>
-        <div className="book-depth-cols">
-          <DepthList title="Offense" slots={season.offense} onChange={(id, slot) => setDepth(patch, "offense", id, slot)} />
-          <DepthList title="Defense" slots={season.defense} onChange={(id, slot) => setDepth(patch, "defense", id, slot)} />
-        </div>
+        <DepthSummary players={rosterForSeason(state, season)} />
       </section>
     </div>
   );
@@ -528,6 +526,7 @@ function TreeTab({ state }: { state: DynastyState }) {
 function RosterTab({ state, season, archive, update }: { state: DynastyState; season: SeasonLog; archive: boolean; update: Update }) {
   if (archive) {
     const snapshot = state.rosterHistory.find((item) => item.year === season.year);
+    const players = snapshot?.players ?? [];
     const patchSaved = (id: string, recipe: (player: RosterPlayer) => RosterPlayer) => {
       update((currentState) => ({
         ...currentState,
@@ -537,14 +536,14 @@ function RosterTab({ state, season, archive, update }: { state: DynastyState; se
       }));
     };
     return (
-      <section className="panel" aria-label={`${season.year} roster`}>
-        <div className="panel-header">
-          <h2>{season.year} roster</h2>
-          <p>The roster saved for this season. The current roster stays on the latest season.</p>
-        </div>
-        {snapshot ? (
+      <div className="book-stack">
+        <section className="panel" aria-label={`${season.year} roster`}>
+          <div className="panel-header">
+            <h2>{season.year} roster</h2>
+            <p>Depth chart for this season, with NIL and years of eligibility left.</p>
+          </div>
           <RosterTable
-            players={snapshot.players}
+            players={players}
             onChange={patchSaved}
             onRemove={(id) =>
               update((currentState) => ({
@@ -554,11 +553,34 @@ function RosterTab({ state, season, archive, update }: { state: DynastyState; se
                 ),
               }))
             }
+            onShift={(id, direction) =>
+              update((currentState) => ({
+                ...currentState,
+                rosterHistory: currentState.rosterHistory.map((item) =>
+                  item.year === season.year ? { ...item, players: shiftDepth(item.players, id, direction) } : item,
+                ),
+              }))
+            }
+            onAdd={(position) =>
+              update((currentState) => {
+                const history = currentState.rosterHistory.some((item) => item.year === season.year)
+                  ? currentState.rosterHistory
+                  : [...currentState.rosterHistory, { year: season.year, players: [] }];
+                return {
+                  ...currentState,
+                  rosterHistory: history.map((item) =>
+                    item.year === season.year ? { ...item, players: [...item.players, blankPlayer(position, nextDepth(item.players, position))] } : item,
+                  ),
+                };
+              })
+            }
           />
-        ) : (
-          <p>No roster was saved for {season.year}.</p>
-        )}
-      </section>
+        </section>
+        <DepthChartRead
+          existing={players}
+          onApply={(incoming) => update((current) => applyDepthRoster(current, { kind: "year", year: season.year }, incoming))}
+        />
+      </div>
     );
   }
 
@@ -570,36 +592,26 @@ function RosterTab({ state, season, archive, update }: { state: DynastyState; se
       roster: currentState.roster.map((player) => (player.id === id ? recipe(player) : player)),
     }));
   };
-  const add = (committedNext: boolean, portal: boolean) => {
-    update((currentState) => ({
-      ...currentState,
-      roster: [
-        ...currentState.roster,
-        {
-          id: crypto.randomUUID(),
-          position: "QB",
-          name: "",
-          nil: "",
-          overall: "",
-          seasonsLeft: null,
-          committedNext,
-          portal,
-        },
-      ],
-    }));
-  };
 
   return (
     <div className="book-stack">
       <section className="panel" aria-label="Current roster">
         <div className="panel-header">
           <h2>Roster</h2>
-          <p>NIL, overall, and seasons of eligibility left. Eligibility drops by one when you advance the season.</p>
+          <p>Full depth chart by position, with NIL and years of eligibility left. Eligibility drops by one when you advance the season.</p>
         </div>
-        <RosterTable players={current} onChange={patchPlayer} onRemove={(id) => update((currentState) => ({ ...currentState, roster: currentState.roster.filter((player) => player.id !== id) }))} />
-        <button type="button" className="ghost-btn" onClick={() => add(false, false)}>
-          Add player
-        </button>
+        <RosterTable
+          players={current}
+          onChange={patchPlayer}
+          onRemove={(id) => update((currentState) => ({ ...currentState, roster: currentState.roster.filter((player) => player.id !== id) }))}
+          onShift={(id, direction) => update((currentState) => ({ ...currentState, roster: shiftDepth(currentState.roster, id, direction) }))}
+          onAdd={(position) =>
+            update((currentState) => ({
+              ...currentState,
+              roster: [...currentState.roster, blankPlayer(position, nextDepth(currentState.roster.filter((player) => !player.committedNext), position))],
+            }))
+          }
+        />
       </section>
 
       <section className="panel" aria-label="Next season">
@@ -607,18 +619,71 @@ function RosterTab({ state, season, archive, update }: { state: DynastyState; se
           <h2>Committed for next season</h2>
           <p>Recruits and portal players stay off the current roster until you hit Next season.</p>
         </div>
-        <RosterTable players={incoming} onChange={patchPlayer} onRemove={(id) => update((currentState) => ({ ...currentState, roster: currentState.roster.filter((player) => player.id !== id) }))} />
-        <div className="top-actions">
-          <button type="button" className="ghost-btn" onClick={() => add(true, false)}>
-            Add recruit
-          </button>
-          <button type="button" className="ghost-btn" onClick={() => add(true, true)}>
-            Add portal player
-          </button>
-        </div>
+        <RosterTable
+          players={incoming}
+          onChange={patchPlayer}
+          onRemove={(id) => update((currentState) => ({ ...currentState, roster: currentState.roster.filter((player) => player.id !== id) }))}
+          onShift={(id, direction) => update((currentState) => ({ ...currentState, roster: shiftDepth(currentState.roster, id, direction) }))}
+          onAdd={(position, portal) =>
+            update((currentState) => ({
+              ...currentState,
+              roster: [
+                ...currentState.roster,
+                { ...blankPlayer(position, nextDepth(currentState.roster.filter((player) => player.committedNext), position)), committedNext: true, portal: portal === true },
+              ],
+            }))
+          }
+          committed
+        />
       </section>
 
-      <DepthPhoto update={update} />
+      <DepthChartRead existing={current} onApply={(incoming) => update((currentState) => applyDepthRoster(currentState, { kind: "live" }, incoming))} />
+    </div>
+  );
+}
+
+function blankPlayer(position: string, depth: number): RosterPlayer {
+  return {
+    id: crypto.randomUUID(),
+    position,
+    name: "",
+    nil: "",
+    overall: "",
+    seasonsLeft: null,
+    depth,
+    committedNext: false,
+    portal: false,
+  };
+}
+
+function rosterForSeason(state: DynastyState, season: SeasonLog): RosterPlayer[] {
+  const latest = state.seasons[state.seasons.length - 1];
+  if (latest?.id === season.id) return state.roster.filter((player) => !player.committedNext);
+  return state.rosterHistory.find((item) => item.year === season.year)?.players ?? [];
+}
+
+function DepthSummary({ players }: { players: RosterPlayer[] }) {
+  const groups = chartGroups(players);
+  if (groups.length === 0) return <p>Nobody on this depth chart yet.</p>;
+  return (
+    <div className="book-year-cols">
+      {groups.map((group) => (
+        <div key={group.position}>
+          <h3>{group.position}</h3>
+          <ul className="book-depth-list">
+            {group.players.map((player) => (
+              <li key={player.id}>
+                <span>
+                  {player.depth}. {player.name || "Unnamed"}
+                  {player.overall ? ` · ${player.overall}` : ""}
+                  {player.nil ? ` · NIL ${player.nil}` : ""}
+                  {player.seasonsLeft != null ? ` · ${player.seasonsLeft} yr` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }
@@ -627,169 +692,143 @@ function RosterTable({
   players,
   onChange,
   onRemove,
+  onShift,
+  onAdd,
+  committed = false,
 }: {
   players: RosterPlayer[];
   onChange: (id: string, recipe: (player: RosterPlayer) => RosterPlayer) => void;
   onRemove: (id: string) => void;
+  onShift: (id: string, direction: -1 | 1) => void;
+  onAdd: (position: string, portal?: boolean) => void;
+  committed?: boolean;
 }) {
-  if (players.length === 0) return <p>Nobody here yet.</p>;
+  const [position, setPosition] = useState("QB");
+  const groups = chartGroups(players);
   return (
-    <div className="book-table-wrap">
-      <table className="book-table">
-        <thead>
-          <tr>
-            <th>Pos</th>
-            <th>Player</th>
-            <th>NIL</th>
-            <th>OVR</th>
-            <th>Seasons left</th>
-            <th>Portal</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {players.map((player) => (
-            <tr key={player.id}>
-              <td>
-                <select aria-label={`Position for ${player.name || "player"}`} value={player.position} onChange={(event) => onChange(player.id, (item) => ({ ...item, position: event.target.value }))}>
-                  {ROSTER_POSITIONS.map((position) => (
-                    <option key={position} value={position}>
-                      {position}
-                    </option>
-                  ))}
-                </select>
-              </td>
-              <td>
-                <input aria-label={`Name for ${player.position}`} value={player.name} placeholder="Player" onChange={(event) => onChange(player.id, (item) => ({ ...item, name: event.target.value }))} />
-              </td>
-              <td>
-                <input aria-label={`NIL for ${player.name || "player"}`} value={player.nil} placeholder="NIL" onChange={(event) => onChange(player.id, (item) => ({ ...item, nil: event.target.value }))} />
-              </td>
-              <td>
-                <input aria-label={`Overall for ${player.name || "player"}`} value={player.overall} placeholder="OVR" onChange={(event) => onChange(player.id, (item) => ({ ...item, overall: event.target.value }))} />
-              </td>
-              <td>
-                <input
-                  aria-label={`Seasons left for ${player.name || "player"}`}
-                  inputMode="numeric"
-                  value={player.seasonsLeft ?? ""}
-                  placeholder="—"
-                  onChange={(event) => {
-                    const raw = event.target.value;
-                    if (raw === "") {
-                      onChange(player.id, (item) => ({ ...item, seasonsLeft: null }));
-                      return;
-                    }
-                    if (!/^\d$/.test(raw)) return;
-                    onChange(player.id, (item) => ({ ...item, seasonsLeft: Number(raw) }));
-                  }}
-                />
-              </td>
-              <td>
-                <input
-                  type="checkbox"
-                  aria-label={`Portal for ${player.name || "player"}`}
-                  checked={player.portal}
-                  onChange={(event) => onChange(player.id, (item) => ({ ...item, portal: event.target.checked }))}
-                />
-              </td>
-              <td>
-                <button type="button" className="ghost-btn" onClick={() => onRemove(player.id)}>
-                  Remove
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function DepthPhoto({ update }: { update: Update }) {
-  const [preview, setPreview] = useState<string | null>(null);
-  const [rows, setRows] = useState(() => ROSTER_POSITIONS.map((position) => ({ position, name: "", overall: "" })));
-  const ready = rows.some((row) => row.name.trim() !== "");
-
-  return (
-    <section className="panel" aria-label="Depth chart photo">
-      <div className="panel-header">
-        <h2>Depth chart photo</h2>
-        <p>Upload the picture, type the players you see, then confirm. The photo is a reference only. Nothing is written until you confirm.</p>
-      </div>
-      <input
-        type="file"
-        accept="image/*"
-        aria-label="Upload a depth chart photo"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => setPreview(typeof reader.result === "string" ? reader.result : null);
-          reader.readAsDataURL(file);
-        }}
-      />
-      {preview ? (
-        <div className="book-photo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview} alt="Uploaded depth chart" />
-          <p>Type each name from the photo. Confirm adds only the rows with a name to the current roster.</p>
-          <ul className="book-record-edit">
-            {rows.map((row, index) => (
-              <li key={row.position}>
-                <span>{row.position}</span>
-                <input
-                  aria-label={`${row.position} name`}
-                  placeholder="Player"
-                  value={row.name}
-                  onChange={(event) =>
-                    setRows((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, name: event.target.value } : item)))
-                  }
-                />
-                <input
-                  aria-label={`${row.position} overall`}
-                  placeholder="OVR"
-                  value={row.overall}
-                  onChange={(event) =>
-                    setRows((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, overall: event.target.value } : item)))
-                  }
-                />
-              </li>
+    <>
+      {groups.length === 0 ? <p>Nobody on this depth chart yet.</p> : null}
+      {groups.length > 0 ? (
+        <div className="book-table-wrap">
+          <table className="book-table">
+            <thead>
+              <tr>
+                <th>Depth</th>
+                <th>Pos</th>
+                <th>Player</th>
+                <th>NIL</th>
+                <th>OVR</th>
+                <th>Years left</th>
+                {committed ? <th>Portal</th> : null}
+                <th></th>
+              </tr>
+            </thead>
+            {groups.map((group) => (
+              <tbody key={group.position}>
+                <tr>
+                  <th colSpan={committed ? 8 : 7} scope="colgroup">
+                    {group.position}
+                  </th>
+                </tr>
+                {group.players.map((player) => (
+                  <tr key={player.id}>
+                    <td>{player.depth}</td>
+                    <td>
+                      <select
+                        aria-label={`Position for ${player.name || "player"}`}
+                        value={player.position}
+                        onChange={(event) => {
+                          const next = event.target.value;
+                          onChange(player.id, (item) => ({ ...item, position: next, depth: nextDepth(players.filter((other) => other.id !== player.id), next) }));
+                        }}
+                      >
+                        {((CHART_POSITIONS as readonly string[]).includes(player.position)
+                          ? CHART_POSITIONS
+                          : [player.position, ...CHART_POSITIONS]
+                        ).map((spot) => (
+                          <option key={spot} value={spot}>
+                            {spot}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <input aria-label={`Name for ${player.position}`} value={player.name} placeholder="Player" onChange={(event) => onChange(player.id, (item) => ({ ...item, name: event.target.value }))} />
+                    </td>
+                    <td>
+                      <input aria-label={`NIL for ${player.name || "player"}`} value={player.nil} placeholder="NIL" onChange={(event) => onChange(player.id, (item) => ({ ...item, nil: event.target.value }))} />
+                    </td>
+                    <td>
+                      <input aria-label={`Overall for ${player.name || "player"}`} value={player.overall} placeholder="OVR" onChange={(event) => onChange(player.id, (item) => ({ ...item, overall: event.target.value }))} />
+                    </td>
+                    <td>
+                      <input
+                        aria-label={`Years left for ${player.name || "player"}`}
+                        inputMode="numeric"
+                        value={player.seasonsLeft ?? ""}
+                        placeholder="—"
+                        onChange={(event) => {
+                          const raw = event.target.value;
+                          if (raw === "") {
+                            onChange(player.id, (item) => ({ ...item, seasonsLeft: null }));
+                            return;
+                          }
+                          if (!/^\d$/.test(raw)) return;
+                          onChange(player.id, (item) => ({ ...item, seasonsLeft: Number(raw) }));
+                        }}
+                      />
+                    </td>
+                    {committed ? (
+                      <td>
+                        <input
+                          type="checkbox"
+                          aria-label={`Portal for ${player.name || "player"}`}
+                          checked={player.portal}
+                          onChange={(event) => onChange(player.id, (item) => ({ ...item, portal: event.target.checked }))}
+                        />
+                      </td>
+                    ) : null}
+                    <td>
+                      <div className="top-actions">
+                        <button type="button" className="ghost-btn" aria-label={`Move ${player.name || player.position} up`} onClick={() => onShift(player.id, -1)}>
+                          Up
+                        </button>
+                        <button type="button" className="ghost-btn" aria-label={`Move ${player.name || player.position} down`} onClick={() => onShift(player.id, 1)}>
+                          Down
+                        </button>
+                        <button type="button" className="ghost-btn" onClick={() => onRemove(player.id)}>
+                          Remove
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
             ))}
-          </ul>
-          <div className="top-actions">
-            <button
-              type="button"
-              className="primary-btn"
-              disabled={!ready}
-              onClick={() => {
-                const players: RosterPlayer[] = rows
-                  .filter((row) => row.name.trim() !== "")
-                  .map((row) => ({
-                    id: crypto.randomUUID(),
-                    position: row.position,
-                    name: row.name.trim(),
-                    nil: "",
-                    overall: row.overall.trim(),
-                    seasonsLeft: null,
-                    committedNext: false,
-                    portal: false,
-                  }));
-                update((current) => ({ ...current, roster: [...current.roster, ...players] }));
-                setPreview(null);
-                setRows(ROSTER_POSITIONS.map((position) => ({ position, name: "", overall: "" })));
-              }}
-            >
-              Confirm and add
-            </button>
-            <button type="button" className="ghost-btn" onClick={() => setPreview(null)}>
-              Cancel
-            </button>
-          </div>
+          </table>
         </div>
       ) : null}
-    </section>
+      <div className="top-actions">
+        <label>
+          Position
+          <select aria-label={committed ? "Commit position" : "Add position"} value={position} onChange={(event) => setPosition(event.target.value)}>
+            {CHART_POSITIONS.map((spot) => (
+              <option key={spot} value={spot}>
+                {spot}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="ghost-btn" onClick={() => onAdd(position, false)}>
+          {committed ? "Add recruit" : "Add player"}
+        </button>
+        {committed ? (
+          <button type="button" className="ghost-btn" onClick={() => onAdd(position, true)}>
+            Add portal player
+          </button>
+        ) : null}
+      </div>
+    </>
   );
 }
 
@@ -1060,46 +1099,12 @@ function StaffFields({
   );
 }
 
-function DepthList({
-  title,
-  slots,
-  onChange,
-}: {
-  title: string;
-  slots: DepthSlot[];
-  onChange: (id: string, slot: Partial<DepthSlot>) => void;
-}) {
-  return (
-    <div>
-      <h3 className="book-subhead">{title}</h3>
-      <ul className="book-depth-list">
-        {slots.map((slot) => (
-          <li key={slot.id}>
-            <span>{slot.position}</span>
-            <input aria-label={`${slot.position || title} number`} value={slot.number} placeholder="#" onChange={(event) => onChange(slot.id, { number: event.target.value })} />
-            <input aria-label={`${slot.position || title} name`} value={slot.name} placeholder="Player" onChange={(event) => onChange(slot.id, { name: event.target.value })} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 function setRecord(patch: (recipe: (season: SeasonLog) => SeasonLog) => void, id: string, record: Partial<SeasonRecord>) {
   patch((season) => ({ ...season, records: season.records.map((item) => (item.id === id ? { ...item, ...record } : item)) }));
 }
 
 function setAward(patch: (recipe: (season: SeasonLog) => SeasonLog) => void, id: string, award: Partial<SeasonAward>) {
   patch((season) => ({ ...season, awards: season.awards.map((item) => (item.id === id ? { ...item, ...award } : item)) }));
-}
-
-function setDepth(
-  patch: (recipe: (season: SeasonLog) => SeasonLog) => void,
-  side: "offense" | "defense",
-  id: string,
-  slot: Partial<DepthSlot>,
-) {
-  patch((season) => ({ ...season, [side]: season[side].map((item) => (item.id === id ? { ...item, ...slot } : item)) }));
 }
 
 function setPlayoff(update: Update, yearId: string, gameId: string, patch: Partial<PlayoffGame>) {
