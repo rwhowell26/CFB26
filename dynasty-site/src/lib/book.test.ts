@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  addBookSeason,
+  applyScore,
   blankSeason,
+  displayTrophies,
   formatMark,
+  markVsCoach,
+  markVsTeam,
   recordBoard,
   seasonMark,
   teamPalette,
 } from "./book";
 import { emptyDynasty, importDynastyJson, normalizeDynasty } from "./dynasty";
-import { teamById } from "./teams";
+import { CONFERENCES, TEAMS, teamById } from "./teams";
 
 test("a new season sheet has the format and none of the old roster", () => {
   const season = blankSeason();
@@ -28,6 +33,10 @@ test("a new season sheet has the format and none of the old roster", () => {
   assert.equal(season.defense[0].position, "LE");
   assert.equal(JSON.stringify(season).includes("UTEP"), false);
   assert.equal(JSON.stringify(season).includes("Skyler"), false);
+  assert.equal(season.awards.length, 0);
+  assert.equal(season.records.length, 1);
+  assert.equal(season.records[0].label, "");
+  assert.equal(season.records[0].player, "");
 });
 
 test("results fill the header and the conference board without counting a bye", () => {
@@ -54,6 +63,58 @@ test("team colors come from the selected school", () => {
   assert.equal(palette.primary, "#af5c37");
   assert.notEqual(palette.primary, "#ffffff");
   assert.equal(teamPalette(null).primary, "#1f6b45");
+});
+
+test("a score updates the record against that coach and that team", () => {
+  const season = blankSeason(2027, "s");
+  season.games[0] = applyScore(
+    { ...season.games[0], opponentId: "201", opponent: "Oklahoma", opponentCoach: "Venables" },
+    "28-38",
+  );
+  season.games[1] = applyScore(
+    { ...season.games[1], opponentId: "201", opponent: "Oklahoma", opponentCoach: "Venables" },
+    "31-17",
+  );
+  assert.equal(season.games[0].result, "L");
+  assert.equal(season.games[1].result, "W");
+  assert.equal(formatMark(markVsTeam([season], season.games[0])), "1-1");
+  assert.equal(formatMark(markVsCoach([season], "Venables")), "1-1");
+  const bye = applyScore({ ...season.games[2], opponentId: "bye", opponent: "Bye", opponentCoach: "Nobody" }, "7-0");
+  season.games[2] = bye;
+  assert.equal(bye.result, "");
+  assert.equal(formatMark(markVsCoach([season], "Nobody")), "0-0");
+});
+
+test("advancing the season ages eligibility and holds commits until then", () => {
+  const state = emptyDynasty();
+  state.roster = [
+    { id: "a", position: "QB", name: "Starter", nil: "1", overall: "80", seasonsLeft: 2, committedNext: false, portal: false },
+    { id: "b", position: "WR", name: "Signee", nil: "", overall: "70", seasonsLeft: 4, committedNext: true, portal: true },
+  ];
+  const next = addBookSeason(state);
+  assert.equal(next.seasons.length, 2);
+  assert.equal(next.roster.find((player) => player.id === "a")?.seasonsLeft, 1);
+  const signee = next.roster.find((player) => player.id === "b");
+  assert.equal(signee?.committedNext, false);
+  assert.equal(signee?.seasonsLeft, 4);
+  assert.equal(next.rosterHistory[0]?.year, state.seasons[0].year);
+  assert.deepEqual(next.rosterHistory[0]?.players.map((player) => player.name), ["Starter"]);
+});
+
+test("a logged title is the only trophy that appears on its own", () => {
+  const state = emptyDynasty();
+  state.seasons[0].games = state.seasons[0].games.map((game) =>
+    game.label === "CFP National Championship" ? { ...game, result: "W", score: "31-28" } : game,
+  );
+  const titles = displayTrophies(state).map((trophy) => trophy.title);
+  assert.deepEqual(titles, ["National Championship"]);
+  assert.equal(state.trophies.length, 0);
+});
+
+test("opponent choices are FBS schools", () => {
+  assert.ok(TEAMS.length > 100);
+  assert.ok(TEAMS.every((team) => (CONFERENCES as readonly string[]).includes(team.conference)));
+  assert.equal(TEAMS.some((team) => team.name === "North Dakota State"), false);
 });
 
 test("an older backup opens as a blank book", () => {

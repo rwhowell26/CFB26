@@ -1,9 +1,23 @@
 /** CFB 27 dynasty desk. Pure rules live here so the weekly traps stay testable. */
 
-import { blankSeason, normalizeCoachMarks, normalizeSeasons, type CoachMark, type SeasonLog } from "./book";
+import {
+  blankSeason,
+  normalizeCoachMarks,
+  normalizePlayoffs,
+  normalizeRoster,
+  normalizeRosterHistory,
+  normalizeSeasons,
+  normalizeTrophies,
+  type CoachMark,
+  type PlayoffYear,
+  type RosterPlayer,
+  type RosterSnapshot,
+  type SeasonLog,
+  type Trophy,
+} from "./book";
 import { teamById } from "./teams";
 
-export const DYNASTY_SCHEMA_VERSION = 2;
+export const DYNASTY_SCHEMA_VERSION = 3;
 export type { CoachMark, SeasonLog };
 export const VISIT_CAP = 4;
 export const HOURS_PER_PROSPECT = 50;
@@ -165,6 +179,10 @@ export type DynastyState = {
   bookIndex: number;
   seasons: SeasonLog[];
   coachMarks: CoachMark[];
+  roster: RosterPlayer[];
+  rosterHistory: RosterSnapshot[];
+  playoffs: PlayoffYear[];
+  trophies: Trophy[];
 };
 
 export type BriefTone = "now" | "watch" | "clear";
@@ -209,6 +227,10 @@ export function emptyDynasty(): DynastyState {
     bookIndex: 0,
     seasons: [blankSeason()],
     coachMarks: [],
+    roster: [],
+    rosterHistory: [],
+    playoffs: [],
+    trophies: [],
   };
 }
 
@@ -666,6 +688,10 @@ export function normalizeDynasty(input: unknown): DynastyState {
     bookIndex,
     seasons,
     coachMarks: normalizeCoachMarks(raw.coachMarks),
+    roster: normalizeRoster(raw.roster),
+    rosterHistory: normalizeRosterHistory(raw.rosterHistory),
+    playoffs: normalizePlayoffs(raw.playoffs),
+    trophies: normalizeTrophies(raw.trophies),
   };
 }
 

@@ -11,7 +11,10 @@ export type BookGame = {
   label: string;
   site: GameSiteMark;
   date: string;
+  /** FBS team id, or "bye". */
+  opponentId: string;
   opponent: string;
+  opponentCoach: string;
   score: string;
   result: GameMark;
   conference: boolean;
@@ -30,6 +33,58 @@ export type SeasonLeader = {
   player: string;
   value: string;
   scope: string;
+};
+
+export type SeasonRecord = {
+  id: string;
+  label: string;
+  player: string;
+  value: string;
+};
+
+export type RosterPlayer = {
+  id: string;
+  position: string;
+  name: string;
+  nil: string;
+  overall: string;
+  /** Seasons of eligibility still left. Null until you set it. */
+  seasonsLeft: number | null;
+  /** Joins the roster only when the season rolls. */
+  committedNext: boolean;
+  portal: boolean;
+};
+
+export type RosterSnapshot = {
+  year: number;
+  players: RosterPlayer[];
+};
+
+export type PlayoffGame = {
+  id: string;
+  round: string;
+  seedA: string;
+  teamA: string;
+  scoreA: string;
+  seedB: string;
+  teamB: string;
+  scoreB: string;
+};
+
+export type PlayoffYear = {
+  id: string;
+  year: number;
+  games: PlayoffGame[];
+};
+
+export type TrophyKind = "national" | "conference" | "division" | "bowl" | "heisman" | "award";
+
+export type Trophy = {
+  id: string;
+  year: number;
+  kind: TrophyKind;
+  title: string;
+  player: string;
 };
 
 export type SeasonAward = {
@@ -60,6 +115,7 @@ export type SeasonLog = {
   games: BookGame[];
   stats: SeasonStats;
   leaders: SeasonLeader[];
+  records: SeasonRecord[];
   awards: SeasonAward[];
   hc: string;
   oc: string;
@@ -168,7 +224,9 @@ export function blankSeason(year = FIRST_YEAR, id = "season-1"): SeasonLog {
       label: row.label,
       site: "",
       date: "",
+      opponentId: "",
       opponent: "",
+      opponentCoach: "",
       score: "",
       result: "",
       conference: false,
@@ -193,11 +251,8 @@ export function blankSeason(year = FIRST_YEAR, id = "season-1"): SeasonLog {
       value: "",
       scope: "",
     })),
-    awards: HONORS.map((honor, index) => ({
-      id: `${id}-award-${index}`,
-      honor,
-      player: "",
-    })),
+    records: [{ id: `${id}-record-1`, label: "", player: "", value: "" }],
+    awards: [],
     hc: "",
     oc: "",
     dc: "",
@@ -251,7 +306,8 @@ export function recordBoard(seasons: SeasonLog[]): RecordColumn[] {
       if (isBye(game) || (game.result !== "W" && game.result !== "L")) continue;
       const opponent = game.opponent.trim();
       if (opponent === "") continue;
-      const team = matchTeam(opponent);
+      const team =
+        game.opponentId && game.opponentId !== "bye" ? (teamById(game.opponentId) ?? matchTeam(opponent)) : matchTeam(opponent);
       const conference = team?.conference ?? "Other";
       const key = team ? team.id : opponent.toLowerCase();
       const line = lines.get(key) ?? {
@@ -331,10 +387,24 @@ export function teamIdForName(name: string): string {
 }
 
 export function addBookSeason(state: DynastyState): DynastyState {
+  const closed = state.seasons[state.bookIndex] ?? state.seasons[state.seasons.length - 1];
+  const year = closed?.year ?? FIRST_YEAR;
+  const played = state.roster.filter((player) => !player.committedNext);
+  const snapshot: RosterSnapshot = { year, players: played.map((player) => ({ ...player })) };
+  const roster = state.roster.map((player) => {
+    if (player.committedNext) return { ...player, committedNext: false };
+    if (player.seasonsLeft == null) return player;
+    return { ...player, seasonsLeft: Math.max(0, player.seasonsLeft - 1) };
+  });
+  const rosterHistory = [...state.rosterHistory.filter((item) => item.year !== year), snapshot].sort((a, b) => a.year - b.year);
   const last = state.seasons[state.seasons.length - 1];
-  const year = last ? Math.min(2100, last.year + 1) : FIRST_YEAR;
-  const season = blankSeason(year, crypto.randomUUID());
-  return focusSeason({ ...state, seasons: [...state.seasons, season] }, state.seasons.length);
+  const nextYear = last ? Math.min(2100, last.year + 1) : FIRST_YEAR;
+  const season = blankSeason(nextYear, crypto.randomUUID());
+  if (closed) {
+    season.teamId = closed.teamId;
+    season.role = closed.role;
+  }
+  return focusSeason({ ...state, roster, rosterHistory, seasons: [...state.seasons, season] }, state.seasons.length);
 }
 
 export function focusSeason(state: DynastyState, index: number): DynastyState {
@@ -360,6 +430,173 @@ export function addCoachMark(state: DynastyState): DynastyState {
   return { ...state, coachMarks: [...state.coachMarks, { id: crypto.randomUUID(), name: "", school: "", wins: 0, losses: 0 }] };
 }
 
+export const ROSTER_POSITIONS = ["QB", "RB", "WR", "TE", "LT", "LG", "C", "RG", "RT", "EDGE", "DT", "SAM", "MIKE", "WILL", "CB", "FS", "K", "P"] as const;
+
+export const PLAYOFF_ROUNDS = ["First round", "Quarterfinal", "Semifinal", "Championship"] as const;
+
+export const TROPHY_CATALOG: { kind: TrophyKind; title: string }[] = [
+  { kind: "national", title: "National Championship" },
+  { kind: "conference", title: "Conference Championship" },
+  { kind: "division", title: "Division Championship" },
+  { kind: "bowl", title: "Bowl Championship" },
+  { kind: "heisman", title: "Heisman" },
+  { kind: "award", title: "Walter Camp" },
+  { kind: "award", title: "Maxwell" },
+  { kind: "award", title: "Doak Walker" },
+  { kind: "award", title: "Bednarik" },
+  { kind: "award", title: "Nagurski" },
+  { kind: "award", title: "Lombardi" },
+  { kind: "award", title: "Thorpe" },
+  { kind: "award", title: "Best DE" },
+];
+
+export function scoreResult(score: string): GameMark {
+  const match = score.trim().match(/^(\d+)\s*[-–]\s*(\d+)$/);
+  if (!match) return "";
+  const us = Number(match[1]);
+  const them = Number(match[2]);
+  if (us === them) return "";
+  return us > them ? "W" : "L";
+}
+
+export function applyScore(game: BookGame, score: string): BookGame {
+  if (game.opponentId === "bye") return { ...game, score, result: "" };
+  const parsed = scoreResult(score);
+  return { ...game, score, result: parsed || (score.trim() === "" ? "" : game.result) };
+}
+
+export function setOpponent(game: BookGame, opponentId: string): BookGame {
+  if (opponentId === "bye") return { ...game, opponentId: "bye", opponent: "Bye", result: "", score: "" };
+  const team = teamById(opponentId);
+  if (!team) return { ...game, opponentId: "", opponent: "" };
+  return { ...game, opponentId: team.id, opponent: team.name };
+}
+
+export function markVsTeam(seasons: SeasonLog[], game: BookGame): Mark {
+  return tally(seasons, (item) => sameTeam(item, game));
+}
+
+export function markVsCoach(seasons: SeasonLog[], coach: string): Mark {
+  const key = coach.trim().toLowerCase();
+  if (key === "") return { wins: 0, losses: 0 };
+  return tally(seasons, (item) => item.opponentCoach.trim().toLowerCase() === key);
+}
+
+export type CoachLine = { name: string; school: string; wins: number; losses: number };
+
+export function coachBoard(seasons: SeasonLog[]): CoachLine[] {
+  const lines = new Map<string, CoachLine>();
+  for (const season of seasons) {
+    for (const game of season.games) {
+      if (!counts(game)) continue;
+      const name = game.opponentCoach.trim();
+      if (name === "") continue;
+      const key = name.toLowerCase();
+      const line = lines.get(key) ?? { name, school: game.opponent.trim(), wins: 0, losses: 0 };
+      if (game.result === "W") line.wins += 1;
+      else line.losses += 1;
+      if (game.opponent.trim()) line.school = game.opponent.trim();
+      lines.set(key, line);
+    }
+  }
+  return [...lines.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function winPct(mark: Mark): string {
+  const games = mark.wins + mark.losses;
+  if (games === 0) return "—";
+  return `${Math.round((mark.wins / games) * 1000) / 10}%`;
+}
+
+export function blankPlayoffYear(year: number, id: string): PlayoffYear {
+  return {
+    id,
+    year,
+    games: PLAYOFF_ROUNDS.map((round, index) => ({
+      id: `${id}-g${index + 1}`,
+      round,
+      seedA: "",
+      teamA: "",
+      scoreA: "",
+      seedB: "",
+      teamB: "",
+      scoreB: "",
+    })),
+  };
+}
+
+export function earnedTrophies(seasons: SeasonLog[]): Trophy[] {
+  const trophies: Trophy[] = [];
+  for (const season of seasons) {
+    const conference = season.games.find((game) => game.label === "Conference Championship");
+    if (conference?.result === "W") {
+      trophies.push({
+        id: `auto-conference-${season.year}`,
+        year: season.year,
+        kind: "conference",
+        title: "Conference Championship",
+        player: "",
+      });
+    }
+    const national = season.games.find((game) => game.label === "CFP National Championship");
+    if (national?.result === "W") {
+      trophies.push({
+        id: `auto-national-${season.year}`,
+        year: season.year,
+        kind: "national",
+        title: "National Championship",
+        player: "",
+      });
+    }
+  }
+  return trophies;
+}
+
+export function displayTrophies(state: DynastyState): Trophy[] {
+  const manual = state.trophies;
+  const auto = earnedTrophies(state.seasons).filter(
+    (item) => !manual.some((row) => row.year === item.year && row.kind === item.kind && row.title === item.title),
+  );
+  return [...manual, ...auto].sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+}
+
+export function addRecord(state: DynastyState, seasonId: string): DynastyState {
+  return patchSeason(state, seasonId, (season) => ({
+    ...season,
+    records: [...season.records, { id: crypto.randomUUID(), label: "", player: "", value: "" }],
+  }));
+}
+
+export function addPlayoffYear(state: DynastyState, year: number): DynastyState {
+  return { ...state, playoffs: [...state.playoffs, blankPlayoffYear(year, crypto.randomUUID())] };
+}
+
+export function addTrophy(state: DynastyState, trophy: Omit<Trophy, "id">): DynastyState {
+  return { ...state, trophies: [...state.trophies, { ...trophy, id: crypto.randomUUID() }] };
+}
+
+function sameTeam(item: BookGame, game: BookGame): boolean {
+  if (game.opponentId && game.opponentId !== "bye" && item.opponentId === game.opponentId) return true;
+  const name = game.opponent.trim().toLowerCase();
+  return name !== "" && item.opponent.trim().toLowerCase() === name;
+}
+
+function counts(game: BookGame): boolean {
+  return !isBye(game) && (game.result === "W" || game.result === "L");
+}
+
+function tally(seasons: SeasonLog[], match: (game: BookGame) => boolean): Mark {
+  const mark = { wins: 0, losses: 0 };
+  for (const season of seasons) {
+    for (const game of season.games) {
+      if (!counts(game) || !match(game)) continue;
+      if (game.result === "W") mark.wins += 1;
+      else mark.losses += 1;
+    }
+  }
+  return mark;
+}
+
 export function normalizeSeasons(input: unknown, school: string): SeasonLog[] {
   if (!Array.isArray(input) || input.length === 0) {
     const season = blankSeason();
@@ -367,6 +604,54 @@ export function normalizeSeasons(input: unknown, school: string): SeasonLog[] {
     return [teamId ? { ...season, teamId } : season];
   }
   return input.slice(0, 40).map((item, index) => normalizeSeason(item, index));
+}
+
+export function normalizeRoster(input: unknown): RosterPlayer[] {
+  if (!Array.isArray(input)) return [];
+  return input.slice(0, 240).map((item, index) => normalizePlayer(item, `player-${index + 1}`));
+}
+
+export function normalizeRosterHistory(input: unknown): RosterSnapshot[] {
+  if (!Array.isArray(input)) return [];
+  return input.slice(0, 40).map((item, index) => {
+    const raw = (item ?? {}) as Partial<RosterSnapshot>;
+    return {
+      year: clamp(numberOr(raw.year, FIRST_YEAR + index), 2000, 2100),
+      players: normalizeRoster(raw.players),
+    };
+  });
+}
+
+export function normalizePlayoffs(input: unknown): PlayoffYear[] {
+  if (!Array.isArray(input)) return [];
+  return input.slice(0, 40).map((item, index) => {
+    const raw = (item ?? {}) as Partial<PlayoffYear>;
+    const id = text(raw.id) || `playoff-${index + 1}`;
+    const games = Array.isArray(raw.games) ? raw.games.slice(0, 24).map((game, gameIndex) => normalizePlayoffGame(game, `${id}-g${gameIndex + 1}`)) : [];
+    return {
+      id,
+      year: clamp(numberOr(raw.year, FIRST_YEAR + index), 2000, 2100),
+      games: games.length > 0 ? games : blankPlayoffYear(FIRST_YEAR, id).games,
+    };
+  });
+}
+
+export function normalizeTrophies(input: unknown): Trophy[] {
+  if (!Array.isArray(input)) return [];
+  const kinds = new Set<TrophyKind>(["national", "conference", "division", "bowl", "heisman", "award"]);
+  return input.slice(0, 80).flatMap((item, index) => {
+    const raw = (item ?? {}) as Partial<Trophy>;
+    if (!kinds.has(raw.kind as TrophyKind)) return [];
+    return [
+      {
+        id: text(raw.id) || `trophy-${index + 1}`,
+        year: clamp(numberOr(raw.year, FIRST_YEAR), 2000, 2100),
+        kind: raw.kind as TrophyKind,
+        title: text(raw.title),
+        player: text(raw.player),
+      },
+    ];
+  });
 }
 
 export function normalizeCoachMarks(input: unknown): CoachMark[] {
@@ -396,7 +681,8 @@ function normalizeSeason(input: unknown, index: number): SeasonLog {
     games: normalizeGames(raw.games, id),
     stats: { ...base.stats, ...pickStats(raw.stats) },
     leaders: normalizeLeaders(raw.leaders, id),
-    awards: normalizeAwards(raw.awards, id),
+    records: normalizeRecords(raw.records, id),
+    awards: normalizeAwards(raw.awards),
     hc: text(raw.hc),
     oc: text(raw.oc),
     dc: text(raw.dc),
@@ -413,13 +699,19 @@ function normalizeGames(input: unknown, seasonId: string): BookGame[] {
   if (!Array.isArray(input)) return base;
   return base.map((game, index) => {
     const raw = (input[index] ?? {}) as Partial<BookGame>;
+    const score = text(raw.score);
+    const parsed = scoreResult(score);
+    const opponentId = text(raw.opponentId);
+    const known = opponentId === "bye" || teamById(opponentId) ? opponentId : "";
     return {
       ...game,
       site: raw.site === "vs" || raw.site === "at" ? raw.site : "",
       date: text(raw.date),
+      opponentId: known,
       opponent: text(raw.opponent),
-      score: text(raw.score),
-      result: raw.result === "W" || raw.result === "L" ? raw.result : "",
+      opponentCoach: text(raw.opponentCoach),
+      score,
+      result: parsed || (raw.result === "W" || raw.result === "L" ? raw.result : ""),
       conference: raw.conference === true,
     };
   });
@@ -440,18 +732,59 @@ function normalizeLeaders(input: unknown, seasonId: string): SeasonLeader[] {
   });
 }
 
-function normalizeAwards(input: unknown, seasonId: string): SeasonAward[] {
-  const base = blankSeason(FIRST_YEAR, seasonId).awards;
-  if (!Array.isArray(input)) return base;
-  const rows = input.slice(0, 40).map((item, index) => {
+function normalizeAwards(input: unknown): SeasonAward[] {
+  if (!Array.isArray(input)) return [];
+  return input.slice(0, 40).flatMap((item, index) => {
     const raw = (item ?? {}) as Partial<SeasonAward>;
+    const honor = text(raw.honor);
+    const player = text(raw.player);
+    if (player === "" && (honor === "" || HONORS.includes(honor))) return [];
+    return [{ id: text(raw.id) || `award-${index + 1}`, honor, player }];
+  });
+}
+
+function normalizePlayer(input: unknown, fallbackId: string): RosterPlayer {
+  const raw = (input ?? {}) as Partial<RosterPlayer>;
+  const left = raw.seasonsLeft;
+  return {
+    id: text(raw.id) || fallbackId,
+    position: text(raw.position),
+    name: text(raw.name),
+    nil: text(raw.nil),
+    overall: text(raw.overall),
+    seasonsLeft: typeof left === "number" && Number.isInteger(left) ? clamp(left, 0, 8) : null,
+    committedNext: raw.committedNext === true,
+    portal: raw.portal === true,
+  };
+}
+
+function normalizePlayoffGame(input: unknown, fallbackId: string): PlayoffGame {
+  const raw = (input ?? {}) as Partial<PlayoffGame>;
+  return {
+    id: text(raw.id) || fallbackId,
+    round: text(raw.round),
+    seedA: text(raw.seedA),
+    teamA: text(raw.teamA),
+    scoreA: text(raw.scoreA),
+    seedB: text(raw.seedB),
+    teamB: text(raw.teamB),
+    scoreB: text(raw.scoreB),
+  };
+}
+
+function normalizeRecords(input: unknown, seasonId: string): SeasonRecord[] {
+  if (!Array.isArray(input) || input.length === 0) {
+    return [{ id: `${seasonId}-record-1`, label: "", player: "", value: "" }];
+  }
+  return input.slice(0, 40).map((item, index) => {
+    const raw = (item ?? {}) as Partial<SeasonRecord>;
     return {
-      id: text(raw.id) || `${seasonId}-award-${index}`,
-      honor: text(raw.honor) || base[index]?.honor || "",
+      id: text(raw.id) || `${seasonId}-record-${index + 1}`,
+      label: text(raw.label),
       player: text(raw.player),
+      value: text(raw.value),
     };
   });
-  return rows.length > 0 ? rows : base;
 }
 
 function normalizeDepth(input: unknown, base: DepthSlot[], seasonId: string, side: "o" | "d"): DepthSlot[] {
@@ -517,7 +850,7 @@ function syncActive(state: DynastyState): DynastyState {
 }
 
 function isBye(game: BookGame): boolean {
-  return game.opponent.trim().toLowerCase().startsWith("bye");
+  return game.opponentId === "bye" || game.opponent.trim().toLowerCase().startsWith("bye");
 }
 
 function readableBrand(hex: string, other: string): string {

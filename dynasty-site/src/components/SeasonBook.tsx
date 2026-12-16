@@ -1,21 +1,38 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { TrophyArt } from "@/components/TrophyArt";
 import {
+  PLAYOFF_ROUNDS,
+  ROSTER_POSITIONS,
+  TROPHY_CATALOG,
   addAward,
   addBookSeason,
-  addCoachMark,
+  addPlayoffYear,
+  addRecord,
+  addTrophy,
+  applyScore,
+  coachBoard,
   coachingTree,
+  displayTrophies,
   focusSeason,
   formatMark,
+  markVsCoach,
+  markVsTeam,
   patchSeason,
   recordBoard,
   seasonMark,
   seasonTitle,
+  setOpponent,
+  teamPalette,
+  winPct,
   type BookGame,
   type DepthSlot,
+  type PlayoffGame,
+  type RosterPlayer,
   type SeasonAward,
-  type SeasonLeader,
+  type SeasonLog,
+  type SeasonRecord,
   type SeasonStats,
 } from "@/lib/book";
 import type { CoachRole, DynastyState } from "@/lib/dynasty";
@@ -23,20 +40,35 @@ import { CONFERENCES, TEAMS, teamById } from "@/lib/teams";
 
 type Update = (recipe: (state: DynastyState) => DynastyState) => void;
 
-const SHEETS = [
-  ["season", "Season"],
+const TABS = [
   ["records", "Records"],
-  ["coaches", "Coach records"],
+  ["coaches", "Coaching records"],
   ["tree", "Coaching tree"],
+  ["roster", "Roster management"],
+  ["playoffs", "Playoffs"],
+  ["history", "Roster history"],
+  ["trophies", "Trophy case"],
 ] as const;
 
-type Sheet = (typeof SHEETS)[number][0];
+type Tab = (typeof TABS)[number][0];
+
+const STATS: [keyof SeasonStats, string][] = [
+  ["rank", "Offensive rank"],
+  ["yards", "Total yards"],
+  ["passing", "Passing yards"],
+  ["rushing", "Rushing yards"],
+  ["ppg", "Points per game"],
+  ["passTd", "Pass TDs"],
+  ["rushTd", "Rush TDs"],
+  ["sacks", "Sacks"],
+  ["fumbles", "Forced fumbles"],
+  ["interceptions", "Interceptions"],
+  ["pointsAllowed", "Points allowed"],
+];
 
 export function SeasonBook({ state, update }: { state: DynastyState; update: Update }) {
-  const [sheet, setSheet] = useState<Sheet>("season");
+  const [tab, setTab] = useState<Tab>("records");
   const season = state.seasons[state.bookIndex] ?? state.seasons[0];
-  const team = teamById(season.teamId);
-  const mark = seasonMark(season);
 
   return (
     <div className="book">
@@ -54,17 +86,21 @@ export function SeasonBook({ state, update }: { state: DynastyState; update: Upd
           </button>
         ))}
         <button type="button" className="ghost-btn" onClick={() => update(addBookSeason)}>
-          Add season
+          Next season
         </button>
       </div>
 
       <section className="book-banner" aria-label="This season">
         <p className="book-kicker">{season.year}</p>
         <h2>{seasonTitle(season)}</h2>
+        <p className="book-record">
+          Next season snapshots this roster, takes one year of eligibility off players who played, and brings in anyone marked for next year.
+        </p>
         <div className="book-picks">
           <label>
             Team
             <select
+              aria-label="Team"
               value={season.teamId}
               onChange={(event) =>
                 update((current) => patchSeason(current, season.id, (item) => ({ ...item, teamId: event.target.value })))
@@ -82,13 +118,10 @@ export function SeasonBook({ state, update }: { state: DynastyState; update: Upd
               ))}
             </select>
           </label>
-          <YearField
-            year={season.year}
-            onChange={(year) => update((current) => patchSeason(current, season.id, (item) => ({ ...item, year })))}
-          />
           <label>
             Role
             <select
+              aria-label="Role"
               value={season.role}
               onChange={(event) =>
                 update((current) =>
@@ -101,265 +134,295 @@ export function SeasonBook({ state, update }: { state: DynastyState; update: Upd
               <option value="DC">DC</option>
             </select>
           </label>
-          <label>
-            Coach
-            <input
-              value={state.coach}
-              placeholder="Your name"
-              onChange={(event) => update((current) => ({ ...current, coach: event.target.value }))}
-            />
-          </label>
+          <YearField
+            year={season.year}
+            onChange={(year) => update((current) => patchSeason(current, season.id, (item) => ({ ...item, year })))}
+          />
         </div>
-        <p className="book-record">
-          {team ? `${team.conference}. ` : "Colors follow the team you pick for this season. "}
-          {formatMark(mark.overall)} overall, {formatMark(mark.conference)} in conference.
-        </p>
       </section>
 
-      <div className="book-sheets" role="tablist" aria-label="Sheets">
-        {SHEETS.map(([id, label]) => (
+      <div className="book-sheets" role="tablist" aria-label="Dynasty">
+        {TABS.map(([id, label]) => (
           <button
             key={id}
             type="button"
             role="tab"
-            aria-selected={sheet === id}
-            className={sheet === id ? "dynasty-chip on" : "dynasty-chip"}
-            onClick={() => setSheet(id)}
+            aria-selected={tab === id}
+            className={tab === id ? "dynasty-chip on" : "dynasty-chip"}
+            onClick={() => setTab(id)}
           >
             {label}
           </button>
         ))}
       </div>
 
-      {sheet === "season" ? <SeasonSheet state={state} update={update} /> : null}
-      {sheet === "records" ? <RecordsSheet state={state} /> : null}
-      {sheet === "coaches" ? <CoachesSheet state={state} update={update} /> : null}
-      {sheet === "tree" ? <TreeSheet state={state} /> : null}
+      {tab === "records" ? <RecordsTab state={state} seasonId={season.id} update={update} /> : null}
+      {tab === "coaches" ? <CoachesTab state={state} /> : null}
+      {tab === "tree" ? <TreeTab state={state} /> : null}
+      {tab === "roster" ? <RosterTab state={state} update={update} /> : null}
+      {tab === "playoffs" ? <PlayoffsTab state={state} update={update} /> : null}
+      {tab === "history" ? <HistoryTab state={state} update={update} /> : null}
+      {tab === "trophies" ? <TrophyTab state={state} year={season.year} update={update} /> : null}
     </div>
   );
 }
 
-function SeasonSheet({ state, update }: { state: DynastyState; update: Update }) {
-  const season = state.seasons[state.bookIndex] ?? state.seasons[0];
-  const patch = (recipe: (item: (typeof state.seasons)[number]) => (typeof state.seasons)[number]) =>
+function RecordsTab({ state, seasonId, update }: { state: DynastyState; seasonId: string; update: Update }) {
+  const season = state.seasons.find((item) => item.id === seasonId) ?? state.seasons[0];
+  const [selectedId, setSelectedId] = useState(season.games[0]?.id ?? "");
+  const selected = season.games.find((game) => game.id === selectedId) ?? season.games[0];
+  const mark = seasonMark(season);
+  const teamMark = selected ? markVsTeam(state.seasons, selected) : { wins: 0, losses: 0 };
+  const coachMark = selected ? markVsCoach(state.seasons, selected.opponentCoach) : { wins: 0, losses: 0 };
+
+  const patch = (recipe: (season: SeasonLog) => SeasonLog) => {
     update((current) => patchSeason(current, season.id, recipe));
+  };
 
   return (
-    <div className="book-sheet">
-      <section className="panel" aria-label="Schedule">
-        <div className="panel-header">
-          <h2>Schedule</h2>
-        </div>
-        <div className="book-table-wrap">
-          <table className="book-table">
-            <thead>
-              <tr>
-                <th>Week</th>
-                <th>Site</th>
-                <th>Date</th>
-                <th>Opponent</th>
-                <th>Score</th>
-                <th>Result</th>
-                <th>Conf</th>
-              </tr>
-            </thead>
-            <tbody>
-              {season.games.map((game) => (
-                <tr key={game.id}>
-                  <th scope="row">{game.label}</th>
-                  <td>
-                    <select
-                      aria-label={`${game.label} site`}
-                      value={game.site}
-                      onChange={(event) => setGame(patch, game.id, { site: event.target.value as BookGame["site"] })}
-                    >
-                      <option value=""> </option>
-                      <option value="vs">vs</option>
-                      <option value="at">at</option>
-                    </select>
-                  </td>
-                  <td>
-                    <input
-                      type="date"
-                      aria-label={`${game.label} date`}
-                      value={game.date}
-                      onChange={(event) => setGame(patch, game.id, { date: event.target.value })}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      aria-label={`${game.label} opponent`}
-                      value={game.opponent}
-                      placeholder="Opponent"
-                      onChange={(event) => setGame(patch, game.id, { opponent: event.target.value })}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      aria-label={`${game.label} score`}
-                      value={game.score}
-                      placeholder="0-0"
-                      onChange={(event) => setGame(patch, game.id, { score: event.target.value })}
-                    />
-                  </td>
-                  <td>
-                    <select
-                      aria-label={`${game.label} result`}
-                      value={game.result}
-                      onChange={(event) => setGame(patch, game.id, { result: event.target.value as BookGame["result"] })}
-                    >
-                      <option value=""> </option>
-                      <option value="W">W</option>
-                      <option value="L">L</option>
-                    </select>
-                  </td>
-                  <td>
-                    <input
-                      type="checkbox"
-                      aria-label={`${game.label} conference game`}
-                      checked={game.conference}
-                      onChange={(event) => setGame(patch, game.id, { conference: event.target.checked })}
-                    />
-                  </td>
+    <div className="book-stack">
+      <div className="book-schedule">
+        <section className="panel" aria-label="Schedule">
+          <div className="panel-header">
+            <h2>Schedule</h2>
+            <p>
+              {formatMark(mark.overall)} overall, {formatMark(mark.conference)} conference. Enter the score as yours, then theirs. The result fills in from that.
+            </p>
+          </div>
+          <div className="book-table-wrap">
+            <table className="book-table">
+              <thead>
+                <tr>
+                  <th>Week</th>
+                  <th>Site</th>
+                  <th>Opponent</th>
+                  <th>Coach</th>
+                  <th>Score</th>
+                  <th>Result</th>
+                  <th>Conf</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {season.games.map((game) => (
+                  <GameRow
+                    key={game.id}
+                    game={game}
+                    selected={game.id === selected?.id}
+                    onSelect={() => setSelectedId(game.id)}
+                    onChange={(recipe) =>
+                      patch((item) => ({
+                        ...item,
+                        games: item.games.map((row) => (row.id === game.id ? recipe(row) : row)),
+                      }))
+                    }
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <aside className="panel book-history" aria-live="polite" aria-label="History against this opponent">
+          <h2>History</h2>
+          {selected && selected.opponentId !== "bye" && (selected.opponent || selected.opponentCoach) ? (
+            <>
+              <p className="book-kicker">vs {selected.opponent || "this team"}</p>
+              <p className="book-mark">{formatMark(teamMark)}</p>
+              <p className="book-kicker">vs {selected.opponentCoach.trim() || "this coach"}</p>
+              <p className="book-mark">{selected.opponentCoach.trim() ? formatMark(coachMark) : "Add the coach"}</p>
+              <p>Counted from every logged score, including this one once the result is set.</p>
+            </>
+          ) : (
+            <p>Select a game. A score updates your record against that team and that coach.</p>
+          )}
+        </aside>
+      </div>
+
+      <section className="panel" aria-label="Offense and defense">
+        <div className="panel-header">
+          <h2>Offense and defense</h2>
+        </div>
+        <div className="book-stats">
+          {STATS.map(([key, label]) => (
+            <Stat
+              key={key}
+              label={label}
+              value={season.stats[key]}
+              onChange={(value) => patch((item) => ({ ...item, stats: { ...item.stats, [key]: value } }))}
+            />
+          ))}
         </div>
       </section>
 
-      <div className="book-side">
-        <section className="panel" aria-label="Team stats">
-          <div className="panel-header">
-            <h2>Overall offense</h2>
-          </div>
-          <div className="book-stats">
-            <Stat label="Rank" value={season.stats.rank} onChange={(rank) => setStat(patch, { rank })} />
-            <Stat label="Yards" value={season.stats.yards} onChange={(yards) => setStat(patch, { yards })} />
-            <Stat label="Passing" value={season.stats.passing} onChange={(passing) => setStat(patch, { passing })} />
-            <Stat label="Rushing" value={season.stats.rushing} onChange={(rushing) => setStat(patch, { rushing })} />
-            <Stat label="PPG" value={season.stats.ppg} onChange={(ppg) => setStat(patch, { ppg })} />
-            <Stat label="Pass TDs" value={season.stats.passTd} onChange={(passTd) => setStat(patch, { passTd })} />
-            <Stat label="Rush TDs" value={season.stats.rushTd} onChange={(rushTd) => setStat(patch, { rushTd })} />
-          </div>
-          <h3 className="book-subhead">Defense</h3>
-          <div className="book-stats">
-            <Stat label="Sacks" value={season.stats.sacks} onChange={(sacks) => setStat(patch, { sacks })} />
-            <Stat label="Fumbles" value={season.stats.fumbles} onChange={(fumbles) => setStat(patch, { fumbles })} />
-            <Stat label="Interceptions" value={season.stats.interceptions} onChange={(interceptions) => setStat(patch, { interceptions })} />
-            <Stat label="PPG allowed" value={season.stats.pointsAllowed} onChange={(pointsAllowed) => setStat(patch, { pointsAllowed })} />
-          </div>
-        </section>
+      <section className="panel" aria-label="Records">
+        <div className="panel-header">
+          <h2>Records</h2>
+          <p>One blank line to start. Add the ones you care about.</p>
+        </div>
+        <ul className="book-record-edit">
+          {season.records.map((record) => (
+            <li key={record.id}>
+              <input
+                aria-label="Record"
+                placeholder="Record"
+                value={record.label}
+                onChange={(event) => setRecord(patch, record.id, { label: event.target.value })}
+              />
+              <input
+                aria-label="Record player"
+                placeholder="Player"
+                value={record.player}
+                onChange={(event) => setRecord(patch, record.id, { player: event.target.value })}
+              />
+              <input
+                aria-label="Record value"
+                placeholder="Value"
+                value={record.value}
+                onChange={(event) => setRecord(patch, record.id, { value: event.target.value })}
+              />
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="ghost-btn" onClick={() => update((current) => addRecord(current, season.id))}>
+          Add record
+        </button>
+      </section>
 
-        <section className="panel" aria-label="Season leaders">
-          <div className="panel-header">
-            <h2>Season leaders</h2>
-          </div>
-          <ul className="book-leaders">
-            {season.leaders.map((leader) => (
-              <li key={leader.id}>
-                <input
-                  aria-label="Leader category"
-                  value={leader.category}
-                  onChange={(event) => setLeader(patch, leader.id, { category: event.target.value })}
-                />
-                <input
-                  aria-label={`${leader.category} player`}
-                  value={leader.player}
-                  placeholder="Player"
-                  onChange={(event) => setLeader(patch, leader.id, { player: event.target.value })}
-                />
-                <input
-                  aria-label={`${leader.category} value`}
-                  value={leader.value}
-                  placeholder="Total"
-                  onChange={(event) => setLeader(patch, leader.id, { value: event.target.value })}
-                />
-                <input
-                  aria-label={`${leader.category} scope`}
-                  value={leader.scope}
-                  placeholder="Team"
-                  onChange={(event) => setLeader(patch, leader.id, { scope: event.target.value })}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
+      <section className="panel" aria-label="Awards">
+        <div className="panel-header">
+          <h2>Awards</h2>
+          <p>Empty until you add one.</p>
+        </div>
+        <ul className="book-awards">
+          {season.awards.map((award) => (
+            <li key={award.id}>
+              <input
+                aria-label="Award"
+                placeholder="Award"
+                value={award.honor}
+                onChange={(event) => setAward(patch, award.id, { honor: event.target.value })}
+              />
+              <input
+                aria-label="Award winner"
+                placeholder="Player"
+                value={award.player}
+                onChange={(event) => setAward(patch, award.id, { player: event.target.value })}
+              />
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="ghost-btn" onClick={() => update((current) => addAward(current, season.id))}>
+          Add award
+        </button>
+      </section>
 
-        <section className="panel" aria-label="Awards">
-          <div className="panel-header">
-            <h2>Awards</h2>
-          </div>
-          <ul className="book-awards">
-            {season.awards.map((award) => (
-              <li key={award.id}>
-                <input
-                  aria-label="Award"
-                  value={award.honor}
-                  onChange={(event) => setAward(patch, award.id, { honor: event.target.value })}
-                />
-                <input
-                  aria-label={`${award.honor || "Award"} player`}
-                  value={award.player}
-                  placeholder="Player"
-                  onChange={(event) => setAward(patch, award.id, { player: event.target.value })}
-                />
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="ghost-btn" onClick={() => update((current) => addAward(current, season.id))}>
-            Add award
-          </button>
-        </section>
+      <section className="panel" aria-label="Staff">
+        <div className="panel-header">
+          <h2>Staff</h2>
+        </div>
+        <StaffFields role="HC" name={season.hc} next={season.hcNext} onName={(hc) => patch((item) => ({ ...item, hc }))} onNext={(hcNext) => patch((item) => ({ ...item, hcNext }))} />
+        <StaffFields role="OC" name={season.oc} next={season.ocNext} onName={(oc) => patch((item) => ({ ...item, oc }))} onNext={(ocNext) => patch((item) => ({ ...item, ocNext }))} />
+        <StaffFields role="DC" name={season.dc} next={season.dcNext} onName={(dc) => patch((item) => ({ ...item, dc }))} onNext={(dcNext) => patch((item) => ({ ...item, dcNext }))} />
+      </section>
 
-        <section className="panel" aria-label="Staff">
-          <div className="panel-header">
-            <h2>Staff</h2>
-          </div>
-          <StaffFields
-            role="HC"
-            name={season.hc}
-            next={season.hcNext}
-            onName={(hc) => patch((item) => ({ ...item, hc }))}
-            onNext={(hcNext) => patch((item) => ({ ...item, hcNext }))}
-          />
-          <StaffFields
-            role="OC"
-            name={season.oc}
-            next={season.ocNext}
-            onName={(oc) => patch((item) => ({ ...item, oc }))}
-            onNext={(ocNext) => patch((item) => ({ ...item, ocNext }))}
-          />
-          <StaffFields
-            role="DC"
-            name={season.dc}
-            next={season.dcNext}
-            onName={(dc) => patch((item) => ({ ...item, dc }))}
-            onNext={(dcNext) => patch((item) => ({ ...item, dcNext }))}
-          />
-        </section>
-      </div>
+      <TeamBoard state={state} />
 
-      <section className="panel book-depth" aria-label="Depth chart">
+      <section className="panel" aria-label="Depth chart">
         <div className="panel-header">
           <h2>Depth chart</h2>
         </div>
         <div className="book-depth-cols">
-          <DepthList title="Offense" slots={season.offense} onChange={(id, patchSlot) => setDepth(patch, "offense", id, patchSlot)} />
-          <DepthList title="Defense" slots={season.defense} onChange={(id, patchSlot) => setDepth(patch, "defense", id, patchSlot)} />
+          <DepthList title="Offense" slots={season.offense} onChange={(id, slot) => setDepth(patch, "offense", id, slot)} />
+          <DepthList title="Defense" slots={season.defense} onChange={(id, slot) => setDepth(patch, "defense", id, slot)} />
         </div>
       </section>
     </div>
   );
 }
 
-function RecordsSheet({ state }: { state: DynastyState }) {
+function GameRow({
+  game,
+  selected,
+  onSelect,
+  onChange,
+}: {
+  game: BookGame;
+  selected: boolean;
+  onSelect: () => void;
+  onChange: (recipe: (game: BookGame) => BookGame) => void;
+}) {
+  const opponent = teamById(game.opponentId);
+  const palette = opponent ? teamPalette(opponent) : null;
+  return (
+    <tr
+      className={selected ? "book-row-on" : undefined}
+      style={
+        palette
+          ? { background: `color-mix(in srgb, ${palette.primary} 18%, #fffef9)`, boxShadow: `inset 4px 0 0 ${palette.primary}` }
+          : undefined
+      }
+      onFocusCapture={onSelect}
+    >
+      <th scope="row">{game.label}</th>
+      <td>
+        <select aria-label={`Site, ${game.label}`} value={game.site} onChange={(event) => onChange((row) => ({ ...row, site: event.target.value as BookGame["site"] }))}>
+          <option value="">—</option>
+          <option value="vs">vs</option>
+          <option value="at">at</option>
+        </select>
+      </td>
+      <td>
+        <select aria-label={`Opponent, ${game.label}`} value={game.opponentId} onChange={(event) => onChange((row) => setOpponent(row, event.target.value))}>
+          <option value="">Opponent</option>
+          <option value="bye">Bye</option>
+          {CONFERENCES.map((conference) => (
+            <optgroup key={conference} label={conference}>
+              {TEAMS.filter((item) => item.conference === conference).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </td>
+      <td>
+        <input
+          aria-label={`Opposing coach, ${game.label}`}
+          placeholder="Coach"
+          value={game.opponentCoach}
+          disabled={game.opponentId === "bye"}
+          onChange={(event) => onChange((row) => ({ ...row, opponentCoach: event.target.value }))}
+        />
+      </td>
+      <td>
+        <input
+          aria-label={`Score, ${game.label}`}
+          placeholder="us-them"
+          value={game.score}
+          disabled={game.opponentId === "bye"}
+          onChange={(event) => onChange((row) => applyScore(row, event.target.value))}
+        />
+      </td>
+      <td className={game.result === "W" ? "book-win" : game.result === "L" ? "book-loss" : undefined}>{game.result}</td>
+      <td>
+        <input
+          type="checkbox"
+          aria-label={`Conference game, ${game.label}`}
+          checked={game.conference}
+          onChange={(event) => onChange((row) => ({ ...row, conference: event.target.checked }))}
+        />
+      </td>
+    </tr>
+  );
+}
+
+function TeamBoard({ state }: { state: DynastyState }) {
   const columns = recordBoard(state.seasons);
   return (
-    <section className="panel" aria-label="Records">
+    <section className="panel" aria-label="Record against each team">
       <div className="panel-header">
-        <h2>Records</h2>
-        <p>Wins and losses against each school, counted from the schedule. A conference stays at 0-0 until you log one.</p>
+        <h2>Against each team</h2>
+        <p>Built from logged scores. A conference stays 0-0 until you play someone in it.</p>
       </div>
       <div className="book-records">
         {columns.map((column) => (
@@ -383,57 +446,50 @@ function RecordsSheet({ state }: { state: DynastyState }) {
   );
 }
 
-function CoachesSheet({ state, update }: { state: DynastyState; update: Update }) {
+function CoachesTab({ state }: { state: DynastyState }) {
+  const lines = coachBoard(state.seasons);
   return (
-    <section className="panel" aria-label="Coach records">
+    <section className="panel" aria-label="Coaching records">
       <div className="panel-header">
-        <h2>Coach records</h2>
-        <p>Your record against each opposing coach. Nothing is filled in.</p>
+        <h2>Coaching records</h2>
+        <p>Your record against each opposing coach, from the scores on the schedule.</p>
       </div>
-      <ul className="book-coaches">
-        {state.coachMarks.map((coach) => (
-          <li key={coach.id}>
-            <input
-              aria-label="Opposing coach"
-              value={coach.name}
-              placeholder="Coach"
-              onChange={(event) => setCoach(update, coach.id, { name: event.target.value })}
-            />
-            <input
-              aria-label="Coach school"
-              value={coach.school}
-              placeholder="School"
-              onChange={(event) => setCoach(update, coach.id, { school: event.target.value })}
-            />
-            <input
-              aria-label="Wins against coach"
-              inputMode="numeric"
-              value={coach.wins}
-              onChange={(event) => setCoach(update, coach.id, { wins: tally(event.target.value) })}
-            />
-            <input
-              aria-label="Losses against coach"
-              inputMode="numeric"
-              value={coach.losses}
-              onChange={(event) => setCoach(update, coach.id, { losses: tally(event.target.value) })}
-            />
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="ghost-btn" onClick={() => update(addCoachMark)}>
-        Add coach
-      </button>
+      {lines.length === 0 ? <p>Log a score and a coach to start this list.</p> : null}
+      <div className="book-table-wrap">
+        <table className="book-table">
+          <thead>
+            <tr>
+              <th>Coach</th>
+              <th>School</th>
+              <th>W</th>
+              <th>L</th>
+              <th>Pct</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map((line) => (
+              <tr key={line.name}>
+                <th scope="row">{line.name}</th>
+                <td>{line.school}</td>
+                <td>{line.wins}</td>
+                <td>{line.losses}</td>
+                <td>{winPct(line)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
 
-function TreeSheet({ state }: { state: DynastyState }) {
+function TreeTab({ state }: { state: DynastyState }) {
   const tree = coachingTree(state.seasons);
   return (
     <section className="panel" aria-label="Coaching tree">
       <div className="panel-header">
         <h2>Coaching tree</h2>
-        <p>Each season is a column. Names come from the staff lines on that season’s sheet.</p>
+        <p>Each season is a column. Names come from the staff lines on that season.</p>
       </div>
       <div className="book-table-wrap">
         <table className="book-table book-tree">
@@ -460,6 +516,461 @@ function TreeSheet({ state }: { state: DynastyState }) {
           </tbody>
         </table>
       </div>
+    </section>
+  );
+}
+
+function RosterTab({ state, update }: { state: DynastyState; update: Update }) {
+  const current = state.roster.filter((player) => !player.committedNext);
+  const incoming = state.roster.filter((player) => player.committedNext);
+  const patchPlayer = (id: string, recipe: (player: RosterPlayer) => RosterPlayer) => {
+    update((currentState) => ({
+      ...currentState,
+      roster: currentState.roster.map((player) => (player.id === id ? recipe(player) : player)),
+    }));
+  };
+  const add = (committedNext: boolean, portal: boolean) => {
+    update((currentState) => ({
+      ...currentState,
+      roster: [
+        ...currentState.roster,
+        {
+          id: crypto.randomUUID(),
+          position: "QB",
+          name: "",
+          nil: "",
+          overall: "",
+          seasonsLeft: null,
+          committedNext,
+          portal,
+        },
+      ],
+    }));
+  };
+
+  return (
+    <div className="book-stack">
+      <section className="panel" aria-label="Current roster">
+        <div className="panel-header">
+          <h2>Roster</h2>
+          <p>NIL, overall, and seasons of eligibility left. Eligibility drops by one when you advance the season.</p>
+        </div>
+        <RosterTable players={current} onChange={patchPlayer} onRemove={(id) => update((currentState) => ({ ...currentState, roster: currentState.roster.filter((player) => player.id !== id) }))} />
+        <button type="button" className="ghost-btn" onClick={() => add(false, false)}>
+          Add player
+        </button>
+      </section>
+
+      <section className="panel" aria-label="Next season">
+        <div className="panel-header">
+          <h2>Committed for next season</h2>
+          <p>Recruits and portal players stay off the current roster until you hit Next season.</p>
+        </div>
+        <RosterTable players={incoming} onChange={patchPlayer} onRemove={(id) => update((currentState) => ({ ...currentState, roster: currentState.roster.filter((player) => player.id !== id) }))} />
+        <div className="top-actions">
+          <button type="button" className="ghost-btn" onClick={() => add(true, false)}>
+            Add recruit
+          </button>
+          <button type="button" className="ghost-btn" onClick={() => add(true, true)}>
+            Add portal player
+          </button>
+        </div>
+      </section>
+
+      <DepthPhoto update={update} />
+    </div>
+  );
+}
+
+function RosterTable({
+  players,
+  onChange,
+  onRemove,
+}: {
+  players: RosterPlayer[];
+  onChange: (id: string, recipe: (player: RosterPlayer) => RosterPlayer) => void;
+  onRemove: (id: string) => void;
+}) {
+  if (players.length === 0) return <p>Nobody here yet.</p>;
+  return (
+    <div className="book-table-wrap">
+      <table className="book-table">
+        <thead>
+          <tr>
+            <th>Pos</th>
+            <th>Player</th>
+            <th>NIL</th>
+            <th>OVR</th>
+            <th>Seasons left</th>
+            <th>Portal</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {players.map((player) => (
+            <tr key={player.id}>
+              <td>
+                <select aria-label={`Position for ${player.name || "player"}`} value={player.position} onChange={(event) => onChange(player.id, (item) => ({ ...item, position: event.target.value }))}>
+                  {ROSTER_POSITIONS.map((position) => (
+                    <option key={position} value={position}>
+                      {position}
+                    </option>
+                  ))}
+                </select>
+              </td>
+              <td>
+                <input aria-label={`Name for ${player.position}`} value={player.name} placeholder="Player" onChange={(event) => onChange(player.id, (item) => ({ ...item, name: event.target.value }))} />
+              </td>
+              <td>
+                <input aria-label={`NIL for ${player.name || "player"}`} value={player.nil} placeholder="NIL" onChange={(event) => onChange(player.id, (item) => ({ ...item, nil: event.target.value }))} />
+              </td>
+              <td>
+                <input aria-label={`Overall for ${player.name || "player"}`} value={player.overall} placeholder="OVR" onChange={(event) => onChange(player.id, (item) => ({ ...item, overall: event.target.value }))} />
+              </td>
+              <td>
+                <input
+                  aria-label={`Seasons left for ${player.name || "player"}`}
+                  inputMode="numeric"
+                  value={player.seasonsLeft ?? ""}
+                  placeholder="—"
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    if (raw === "") {
+                      onChange(player.id, (item) => ({ ...item, seasonsLeft: null }));
+                      return;
+                    }
+                    if (!/^\d$/.test(raw)) return;
+                    onChange(player.id, (item) => ({ ...item, seasonsLeft: Number(raw) }));
+                  }}
+                />
+              </td>
+              <td>
+                <input
+                  type="checkbox"
+                  aria-label={`Portal for ${player.name || "player"}`}
+                  checked={player.portal}
+                  onChange={(event) => onChange(player.id, (item) => ({ ...item, portal: event.target.checked }))}
+                />
+              </td>
+              <td>
+                <button type="button" className="ghost-btn" onClick={() => onRemove(player.id)}>
+                  Remove
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DepthPhoto({ update }: { update: Update }) {
+  const [preview, setPreview] = useState<string | null>(null);
+  const [rows, setRows] = useState(() => ROSTER_POSITIONS.map((position) => ({ position, name: "", overall: "" })));
+  const ready = rows.some((row) => row.name.trim() !== "");
+
+  return (
+    <section className="panel" aria-label="Depth chart photo">
+      <div className="panel-header">
+        <h2>Depth chart photo</h2>
+        <p>Upload the picture, type the players you see, then confirm. The photo is a reference only. Nothing is written until you confirm.</p>
+      </div>
+      <input
+        type="file"
+        accept="image/*"
+        aria-label="Upload a depth chart photo"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => setPreview(typeof reader.result === "string" ? reader.result : null);
+          reader.readAsDataURL(file);
+        }}
+      />
+      {preview ? (
+        <div className="book-photo">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={preview} alt="Uploaded depth chart" />
+          <p>Type each name from the photo. Confirm adds only the rows with a name to the current roster.</p>
+          <ul className="book-record-edit">
+            {rows.map((row, index) => (
+              <li key={row.position}>
+                <span>{row.position}</span>
+                <input
+                  aria-label={`${row.position} name`}
+                  placeholder="Player"
+                  value={row.name}
+                  onChange={(event) =>
+                    setRows((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, name: event.target.value } : item)))
+                  }
+                />
+                <input
+                  aria-label={`${row.position} overall`}
+                  placeholder="OVR"
+                  value={row.overall}
+                  onChange={(event) =>
+                    setRows((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, overall: event.target.value } : item)))
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+          <div className="top-actions">
+            <button
+              type="button"
+              className="primary-btn"
+              disabled={!ready}
+              onClick={() => {
+                const players: RosterPlayer[] = rows
+                  .filter((row) => row.name.trim() !== "")
+                  .map((row) => ({
+                    id: crypto.randomUUID(),
+                    position: row.position,
+                    name: row.name.trim(),
+                    nil: "",
+                    overall: row.overall.trim(),
+                    seasonsLeft: null,
+                    committedNext: false,
+                    portal: false,
+                  }));
+                update((current) => ({ ...current, roster: [...current.roster, ...players] }));
+                setPreview(null);
+                setRows(ROSTER_POSITIONS.map((position) => ({ position, name: "", overall: "" })));
+              }}
+            >
+              Confirm and add
+            </button>
+            <button type="button" className="ghost-btn" onClick={() => setPreview(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function PlayoffsTab({ state, update }: { state: DynastyState; update: Update }) {
+  const [year, setYear] = useState(String(state.seasons[state.bookIndex]?.year ?? 2027));
+  return (
+    <div className="book-stack">
+      <section className="panel" aria-label="Playoffs">
+        <div className="panel-header">
+          <h2>Playoffs</h2>
+          <p>Each year starts blank. Fill the seeds, teams, and scores yourself.</p>
+        </div>
+        <div className="top-actions">
+          <label>
+            Year
+            <input
+              aria-label="Playoff year"
+              inputMode="numeric"
+              value={year}
+              onChange={(event) => {
+                if (/^\d{0,4}$/.test(event.target.value)) setYear(event.target.value);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() => {
+              const parsed = Number(year);
+              if (parsed < 2000 || parsed > 2100) return;
+              update((current) => addPlayoffYear(current, parsed));
+            }}
+          >
+            Add playoff year
+          </button>
+        </div>
+      </section>
+      {state.playoffs.map((bracket) => (
+        <section key={bracket.id} className="panel" aria-label={`${bracket.year} playoff`}>
+          <div className="panel-header">
+            <h2>{bracket.year}</h2>
+          </div>
+          <div className="book-table-wrap">
+            <table className="book-table">
+              <thead>
+                <tr>
+                  <th>Round</th>
+                  <th>Seed</th>
+                  <th>Team</th>
+                  <th>Score</th>
+                  <th>Seed</th>
+                  <th>Team</th>
+                  <th>Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bracket.games.map((game) => (
+                  <tr key={game.id}>
+                    <td>
+                      <select
+                        aria-label={`Round, ${bracket.year}`}
+                        value={game.round}
+                        onChange={(event) => setPlayoff(update, bracket.id, game.id, { round: event.target.value })}
+                      >
+                        {PLAYOFF_ROUNDS.map((round) => (
+                          <option key={round} value={round}>
+                            {round}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    {(["seedA", "teamA", "scoreA", "seedB", "teamB", "scoreB"] as const).map((key) => (
+                      <td key={key}>
+                        <input
+                          aria-label={`${key}, ${bracket.year}`}
+                          value={game[key]}
+                          onChange={(event) => setPlayoff(update, bracket.id, game.id, { [key]: event.target.value })}
+                        />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <button
+            type="button"
+            className="ghost-btn"
+            onClick={() =>
+              update((current) => ({
+                ...current,
+                playoffs: current.playoffs.map((item) =>
+                  item.id === bracket.id
+                    ? {
+                        ...item,
+                        games: [
+                          ...item.games,
+                          {
+                            id: crypto.randomUUID(),
+                            round: "First round",
+                            seedA: "",
+                            teamA: "",
+                            scoreA: "",
+                            seedB: "",
+                            teamB: "",
+                            scoreB: "",
+                          },
+                        ],
+                      }
+                    : item,
+                ),
+              }))
+            }
+          >
+            Add game
+          </button>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function HistoryTab({ state, update }: { state: DynastyState; update: Update }) {
+  return (
+    <section className="panel" aria-label="Roster history">
+      <div className="panel-header">
+        <h2>Roster history</h2>
+        <p>A snapshot of the roster that just played, taken when you advance the season. You can still edit it.</p>
+      </div>
+      {state.rosterHistory.length === 0 ? <p>Advance a season to save the first roster.</p> : null}
+      <div className="book-year-cols">
+        {state.rosterHistory.map((snapshot) => (
+          <div key={snapshot.year}>
+            <h3>{snapshot.year}</h3>
+            {snapshot.players.length === 0 ? <p>Empty roster.</p> : null}
+            <ul className="book-depth-list">
+              {snapshot.players.map((player) => (
+                <li key={player.id}>
+                  <input
+                    aria-label={`${snapshot.year} position`}
+                    value={player.position}
+                    onChange={(event) => setHistoryPlayer(update, snapshot.year, player.id, { position: event.target.value })}
+                  />
+                  <input
+                    aria-label={`${snapshot.year} player`}
+                    value={player.name}
+                    onChange={(event) => setHistoryPlayer(update, snapshot.year, player.id, { name: event.target.value })}
+                  />
+                  <input
+                    aria-label={`${snapshot.year} overall`}
+                    value={player.overall}
+                    onChange={(event) => setHistoryPlayer(update, snapshot.year, player.id, { overall: event.target.value })}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function TrophyTab({ state, year, update }: { state: DynastyState; year: number; update: Update }) {
+  const trophies = displayTrophies(state);
+  const [choice, setChoice] = useState(`${TROPHY_CATALOG[4].kind}:${TROPHY_CATALOG[4].title}`);
+  const [player, setPlayer] = useState("");
+  const picked = TROPHY_CATALOG.find((item) => `${item.kind}:${item.title}` === choice) ?? TROPHY_CATALOG[0];
+  return (
+    <section className="panel" aria-label="Trophy case">
+      <div className="panel-header">
+        <h2>Trophy case</h2>
+        <p>A conference title or a national championship on the schedule lands here. Add the others yourself. Nothing is filled in ahead of time.</p>
+      </div>
+      <div className="top-actions">
+        <label>
+          Trophy
+          <select aria-label="Trophy type" value={choice} onChange={(event) => setChoice(event.target.value)}>
+            {TROPHY_CATALOG.map((item) => (
+              <option key={`${item.kind}:${item.title}`} value={`${item.kind}:${item.title}`}>
+                {item.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Player
+          <input aria-label="Trophy player" value={player} placeholder="Optional" onChange={(event) => setPlayer(event.target.value)} />
+        </label>
+        <button
+          type="button"
+          className="ghost-btn"
+          onClick={() => {
+            update((current) => addTrophy(current, { year, kind: picked.kind, title: picked.title, player: player.trim() }));
+            setPlayer("");
+          }}
+        >
+          Add trophy
+        </button>
+      </div>
+      {trophies.length === 0 ? <p>The case is empty.</p> : null}
+      <ul className="trophy-grid">
+        {trophies.map((trophy) => (
+          <li key={trophy.id}>
+            <TrophyArt kind={trophy.kind} title={trophy.title} />
+            <strong>{trophy.title}</strong>
+            <span>
+              {trophy.year}
+              {trophy.player ? ` · ${trophy.player}` : ""}
+            </span>
+            {trophy.id.startsWith("auto-") ? null : (
+              <button
+                type="button"
+                className="ghost-btn"
+                onClick={() => update((current) => ({ ...current, trophies: current.trophies.filter((item) => item.id !== trophy.id) }))}
+              >
+                Remove
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -510,13 +1021,13 @@ function StaffFields({
 }) {
   return (
     <div className="book-staff">
-      <label className="dynasty-field">
-        <span>{role}</span>
-        <input value={name} placeholder="Name" aria-label={`${role} name`} onChange={(event) => onName(event.target.value)} />
+      <label>
+        {role}
+        <input aria-label={role} value={name} placeholder="Name" onChange={(event) => onName(event.target.value)} />
       </label>
-      <label className="dynasty-field">
-        <span>Next</span>
-        <input value={next} placeholder="Next job" aria-label={`${role} next job`} onChange={(event) => onNext(event.target.value)} />
+      <label>
+        Next job
+        <input aria-label={`${role} next job`} value={next} placeholder="Next job" onChange={(event) => onNext(event.target.value)} />
       </label>
     </div>
   );
@@ -529,27 +1040,17 @@ function DepthList({
 }: {
   title: string;
   slots: DepthSlot[];
-  onChange: (id: string, patch: Partial<DepthSlot>) => void;
+  onChange: (id: string, slot: Partial<DepthSlot>) => void;
 }) {
   return (
     <div>
       <h3 className="book-subhead">{title}</h3>
       <ul className="book-depth-list">
-        {slots.map((slot, index) => (
+        {slots.map((slot) => (
           <li key={slot.id}>
-            <span>{slot.position || "\u00a0"}</span>
-            <input
-              aria-label={`${title} ${slot.position || "player"} ${index + 1} number`}
-              value={slot.number}
-              placeholder="#"
-              onChange={(event) => onChange(slot.id, { number: event.target.value.replace(/[^\d]/g, "").slice(0, 3) })}
-            />
-            <input
-              aria-label={`${title} ${slot.position || "player"} ${index + 1} name`}
-              value={slot.name}
-              placeholder="Name"
-              onChange={(event) => onChange(slot.id, { name: event.target.value })}
-            />
+            <span>{slot.position}</span>
+            <input aria-label={`${slot.position || title} number`} value={slot.number} placeholder="#" onChange={(event) => onChange(slot.id, { number: event.target.value })} />
+            <input aria-label={`${slot.position || title} name`} value={slot.name} placeholder="Player" onChange={(event) => onChange(slot.id, { name: event.target.value })} />
           </li>
         ))}
       </ul>
@@ -557,48 +1058,39 @@ function DepthList({
   );
 }
 
-function setGame(patch: Patch, id: string, game: Partial<BookGame>) {
-  patch((season) => ({
-    ...season,
-    games: season.games.map((item) => (item.id === id ? { ...item, ...game } : item)),
-  }));
+function setRecord(patch: (recipe: (season: SeasonLog) => SeasonLog) => void, id: string, record: Partial<SeasonRecord>) {
+  patch((season) => ({ ...season, records: season.records.map((item) => (item.id === id ? { ...item, ...record } : item)) }));
 }
 
-function setStat(patch: Patch, stats: Partial<SeasonStats>) {
-  patch((season) => ({ ...season, stats: { ...season.stats, ...stats } }));
+function setAward(patch: (recipe: (season: SeasonLog) => SeasonLog) => void, id: string, award: Partial<SeasonAward>) {
+  patch((season) => ({ ...season, awards: season.awards.map((item) => (item.id === id ? { ...item, ...award } : item)) }));
 }
 
-function setLeader(patch: Patch, id: string, leader: Partial<SeasonLeader>) {
-  patch((season) => ({
-    ...season,
-    leaders: season.leaders.map((item) => (item.id === id ? { ...item, ...leader } : item)),
-  }));
+function setDepth(
+  patch: (recipe: (season: SeasonLog) => SeasonLog) => void,
+  side: "offense" | "defense",
+  id: string,
+  slot: Partial<DepthSlot>,
+) {
+  patch((season) => ({ ...season, [side]: season[side].map((item) => (item.id === id ? { ...item, ...slot } : item)) }));
 }
 
-function setAward(patch: Patch, id: string, award: Partial<SeasonAward>) {
-  patch((season) => ({
-    ...season,
-    awards: season.awards.map((item) => (item.id === id ? { ...item, ...award } : item)),
-  }));
-}
-
-function setDepth(patch: Patch, side: "offense" | "defense", id: string, slot: Partial<DepthSlot>) {
-  patch((season) => ({
-    ...season,
-    [side]: season[side].map((item) => (item.id === id ? { ...item, ...slot } : item)),
-  }));
-}
-
-function setCoach(update: Update, id: string, coach: Partial<DynastyState["coachMarks"][number]>) {
+function setPlayoff(update: Update, yearId: string, gameId: string, patch: Partial<PlayoffGame>) {
   update((current) => ({
     ...current,
-    coachMarks: current.coachMarks.map((item) => (item.id === id ? { ...item, ...coach } : item)),
+    playoffs: current.playoffs.map((year) =>
+      year.id === yearId ? { ...year, games: year.games.map((game) => (game.id === gameId ? { ...game, ...patch } : game)) } : year,
+    ),
   }));
 }
 
-function tally(raw: string): number {
-  if (!/^\d+$/.test(raw)) return 0;
-  return Math.min(99, Number(raw));
+function setHistoryPlayer(update: Update, year: number, id: string, patch: Partial<RosterPlayer>) {
+  update((current) => ({
+    ...current,
+    rosterHistory: current.rosterHistory.map((snapshot) =>
+      snapshot.year === year
+        ? { ...snapshot, players: snapshot.players.map((player) => (player.id === id ? { ...player, ...patch } : player)) }
+        : snapshot,
+    ),
+  }));
 }
-
-type Patch = (recipe: (season: DynastyState["seasons"][number]) => DynastyState["seasons"][number]) => void;
