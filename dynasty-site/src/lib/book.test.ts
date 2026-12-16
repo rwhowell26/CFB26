@@ -4,13 +4,16 @@ import {
   addBookSeason,
   applyScore,
   blankSeason,
+  coachingTree,
   contrastRatio,
   displayTrophies,
   formatMark,
   markVsCoach,
   markVsTeam,
   recordBoard,
+  rosterColumns,
   schedulePaint,
+  schedulePlayoffs,
   seasonMark,
   teamPalette,
 } from "./book";
@@ -135,6 +138,46 @@ test("advancing the season ages eligibility and holds commits until then", () =>
   assert.equal(signee?.seasonsLeft, 4);
   assert.equal(next.rosterHistory[0]?.year, state.seasons[0].year);
   assert.deepEqual(next.rosterHistory[0]?.players.map((player) => player.name), ["Starter"]);
+});
+
+test("a season award and a playoff score show up without typing them again", () => {
+  const state = emptyDynasty();
+  const season = state.seasons[0];
+  season.teamId = "251";
+  season.hc = "Sark";
+  season.awards = [{ id: "aw1", honor: "Heisman", player: "Smith" }];
+  season.games = season.games.map((game) =>
+    game.label === "CFP Quarterfinal"
+      ? { ...game, opponentId: "333", opponent: "Alabama", opponentCoach: "DeBoer", score: "24-21", result: "W" as const }
+      : game,
+  );
+  state.roster = [
+    { id: "a", position: "QB", name: "Starter", nil: "", overall: "88", seasonsLeft: 2, committedNext: false, portal: false },
+    { id: "b", position: "WR", name: "Signee", nil: "", overall: "74", seasonsLeft: 4, committedNext: true, portal: false },
+  ];
+  const titles = displayTrophies(state).map((trophy) => `${trophy.title}:${trophy.player}`);
+  assert.ok(titles.includes("Heisman:Smith"));
+  assert.equal(state.trophies.length, 0);
+  const bracket = schedulePlayoffs(state).find((item) => item.year === season.year);
+  const quarter = bracket?.games.find((game) => game.round === "Quarterfinal");
+  assert.equal(quarter?.fromSchedule, true);
+  assert.equal(quarter?.teamA, "Texas");
+  assert.equal(quarter?.teamB, "Alabama");
+  assert.equal(quarter?.scoreA, "24");
+  assert.equal(quarter?.scoreB, "21");
+  assert.equal(bracket?.games.some((game) => game.round === "First round"), false);
+  const columns = rosterColumns(state);
+  assert.deepEqual(
+    columns.find((column) => column.title === String(season.year))?.players.map((player) => player.name),
+    ["Starter"],
+  );
+  assert.deepEqual(
+    columns.find((column) => column.title === `Committed for ${season.year + 1}`)?.players.map((player) => player.name),
+    ["Signee"],
+  );
+  assert.equal(coachingTree(state.seasons).rows.find((row) => row.role === "HC")?.cells[0]?.name, "Sark");
+  const board = recordBoard(state.seasons).flatMap((column) => column.schools);
+  assert.equal(board.find((school) => school.name === "Alabama")?.wins, 1);
 });
 
 test("a logged title is the only trophy that appears on its own", () => {

@@ -564,11 +564,170 @@ export function earnedTrophies(seasons: SeasonLog[]): Trophy[] {
 }
 
 export function displayTrophies(state: DynastyState): Trophy[] {
-  const manual = state.trophies;
-  const auto = earnedTrophies(state.seasons).filter(
-    (item) => !manual.some((row) => row.year === item.year && row.kind === item.kind && row.title === item.title),
-  );
-  return [...manual, ...auto].sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+  const merged: Trophy[] = [];
+  for (const trophy of [...state.trophies, ...earnedTrophies(state.seasons), ...awardTrophies(state.seasons)]) {
+    const match = merged.find((item) => sameTrophy(item, trophy));
+    if (!match) {
+      merged.push({ ...trophy });
+      continue;
+    }
+    if (!match.player && trophy.player) match.player = trophy.player;
+  }
+  return merged.sort((a, b) => b.year - a.year || a.title.localeCompare(b.title));
+}
+
+function awardTrophies(seasons: SeasonLog[]): Trophy[] {
+  const trophies: Trophy[] = [];
+  for (const season of seasons) {
+    for (const award of season.awards) {
+      const honor = award.honor.trim();
+      if (honor === "") continue;
+      const catalog = catalogTrophy(honor);
+      trophies.push({
+        id: `auto-award-${award.id}`,
+        year: season.year,
+        kind: catalog?.kind ?? "award",
+        title: catalog?.title ?? honor,
+        player: award.player.trim(),
+      });
+    }
+  }
+  return trophies;
+}
+
+function catalogTrophy(honor: string): { kind: TrophyKind; title: string } | null {
+  const key = honor.toLowerCase();
+  const exact = TROPHY_CATALOG.find((item) => item.title.toLowerCase() === key);
+  if (exact) return exact;
+  return TROPHY_CATALOG.find((item) => key.includes(item.title.toLowerCase())) ?? null;
+}
+
+function sameTrophy(left: Trophy, right: Trophy): boolean {
+  if (left.year !== right.year || left.title.toLowerCase() !== right.title.toLowerCase()) return false;
+  const a = left.player.trim().toLowerCase();
+  const b = right.player.trim().toLowerCase();
+  return a === "" || b === "" || a === b;
+}
+
+const PLAYOFF_LABELS: Record<string, string> = {
+  "CFP Round One": "First round",
+  "CFP Quarterfinal": "Quarterfinal",
+  "CFP Semifinal": "Semifinal",
+  "CFP National Championship": "Championship",
+};
+
+export type PlayoffViewGame = PlayoffGame & { fromSchedule: boolean };
+
+export type PlayoffView = {
+  id: string;
+  year: number;
+  manualId: string;
+  games: PlayoffViewGame[];
+};
+
+/** Playoff tab rows. CFP games logged on a season are already filled in. */
+export function schedulePlayoffs(state: DynastyState): PlayoffView[] {
+  const derived = new Map<number, PlayoffViewGame[]>();
+  for (const season of state.seasons) {
+    const ours = teamById(season.teamId)?.name ?? "";
+    const games = season.games.flatMap((game) => schedulePlayoffGame(season, game, ours));
+    if (games.length === 0) continue;
+    derived.set(season.year, [...(derived.get(season.year) ?? []), ...games]);
+  }
+  const years = new Set<number>([...derived.keys(), ...state.playoffs.map((item) => item.year)]);
+  return [...years]
+    .sort((a, b) => b - a)
+    .map((year) => {
+      const fromSchedule = derived.get(year) ?? [];
+      const manual = state.playoffs.find((item) => item.year === year);
+      const extras = (manual?.games ?? []).filter((game) => {
+        if (!filledPlayoff(game)) return fromSchedule.length === 0;
+        return !fromSchedule.some((row) => row.round === game.round && sameName(row.teamB, game.teamB));
+      });
+      const manualGames = fromSchedule.length === 0 ? (manual?.games ?? []) : extras.filter((game) => filledPlayoff(game));
+      return {
+        id: manual?.id ?? `auto-playoff-${year}`,
+        year,
+        manualId: manual?.id ?? "",
+        games: [...fromSchedule, ...manualGames.map((game) => ({ ...game, fromSchedule: false }))],
+      };
+    });
+}
+
+function schedulePlayoffGame(season: SeasonLog, game: BookGame, ours: string): PlayoffViewGame[] {
+  const round = PLAYOFF_LABELS[game.label];
+  if (!round || isBye(game)) return [];
+  if (game.opponent.trim() === "" && game.score.trim() === "") return [];
+  const [scoreA, scoreB] = splitScore(game.score);
+  return [
+    {
+      id: `auto-${season.id}-${game.id}`,
+      round,
+      seedA: "",
+      teamA: ours,
+      scoreA,
+      seedB: "",
+      teamB: game.opponent.trim(),
+      scoreB,
+      fromSchedule: true,
+    },
+  ];
+}
+
+function splitScore(score: string): [string, string] {
+  const match = score.trim().match(/^(\d+)\s*[-–]\s*(\d+)$/);
+  if (!match) return [score.trim(), ""];
+  return [match[1], match[2]];
+}
+
+function filledPlayoff(game: PlayoffGame): boolean {
+  return [game.seedA, game.teamA, game.scoreA, game.seedB, game.teamB, game.scoreB].some((value) => value.trim() !== "");
+}
+
+function sameName(left: string, right: string): boolean {
+  const a = left.trim().toLowerCase();
+  const b = right.trim().toLowerCase();
+  return a !== "" && a === b;
+}
+
+export type RosterColumn = {
+  key: string;
+  year: number;
+  title: string;
+  live: boolean;
+  players: RosterPlayer[];
+};
+
+/** Saved seasons, the roster in progress, and players committed for the next year. */
+export function rosterColumns(state: DynastyState): RosterColumn[] {
+  const latest = state.seasons[state.seasons.length - 1];
+  const columns: RosterColumn[] = state.rosterHistory.map((snapshot) => ({
+    key: `saved-${snapshot.year}`,
+    year: snapshot.year,
+    title: String(snapshot.year),
+    live: false,
+    players: snapshot.players,
+  }));
+  if (latest && !state.rosterHistory.some((item) => item.year === latest.year)) {
+    columns.push({
+      key: `live-${latest.year}`,
+      year: latest.year,
+      title: String(latest.year),
+      live: true,
+      players: state.roster.filter((player) => !player.committedNext),
+    });
+  }
+  const incoming = state.roster.filter((player) => player.committedNext);
+  if (latest && incoming.length > 0) {
+    columns.push({
+      key: "commits",
+      year: latest.year + 1,
+      title: `Committed for ${latest.year + 1}`,
+      live: true,
+      players: incoming,
+    });
+  }
+  return columns;
 }
 
 export function addRecord(state: DynastyState, seasonId: string): DynastyState {
@@ -579,7 +738,27 @@ export function addRecord(state: DynastyState, seasonId: string): DynastyState {
 }
 
 export function addPlayoffYear(state: DynastyState, year: number): DynastyState {
+  if (state.playoffs.some((item) => item.year === year)) return state;
   return { ...state, playoffs: [...state.playoffs, blankPlayoffYear(year, crypto.randomUUID())] };
+}
+
+export function addPlayoffGame(state: DynastyState, year: number): DynastyState {
+  const game: PlayoffGame = {
+    id: crypto.randomUUID(),
+    round: "First round",
+    seedA: "",
+    teamA: "",
+    scoreA: "",
+    seedB: "",
+    teamB: "",
+    scoreB: "",
+  };
+  const existing = state.playoffs.find((item) => item.year === year);
+  if (!existing) return { ...state, playoffs: [...state.playoffs, { id: crypto.randomUUID(), year, games: [game] }] };
+  return {
+    ...state,
+    playoffs: state.playoffs.map((item) => (item.id === existing.id ? { ...item, games: [...item.games, game] } : item)),
+  };
 }
 
 export function addTrophy(state: DynastyState, trophy: Omit<Trophy, "id">): DynastyState {

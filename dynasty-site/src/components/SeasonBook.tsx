@@ -8,6 +8,7 @@ import {
   TROPHY_CATALOG,
   addAward,
   addBookSeason,
+  addPlayoffGame,
   addPlayoffYear,
   addRecord,
   addTrophy,
@@ -21,10 +22,12 @@ import {
   markVsTeam,
   patchSeason,
   recordBoard,
+  rosterColumns,
   seasonMark,
   seasonTitle,
   setOpponent,
   schedulePaint,
+  schedulePlayoffs,
   winPct,
   type BookGame,
   type DepthSlot,
@@ -194,7 +197,7 @@ function RecordsTab({ state, seasonId, update }: { state: DynastyState; seasonId
           <div className="panel-header">
             <h2>Schedule</h2>
             <p>
-              {formatMark(mark.overall)} overall, {formatMark(mark.conference)} conference. Enter the score as yours, then theirs. The result fills in from that.
+              {formatMark(mark.overall)} overall, {formatMark(mark.conference)} conference. Enter the score as yours, then theirs. The result fills in from that. CFP games also show on the Playoffs tab.
             </p>
           </div>
           <div className="book-table-wrap">
@@ -298,7 +301,7 @@ function RecordsTab({ state, seasonId, update }: { state: DynastyState; seasonId
       <section className="panel" aria-label="Awards">
         <div className="panel-header">
           <h2>Awards</h2>
-          <p>Empty until you add one.</p>
+          <p>Anything you add here shows up in the trophy case.</p>
         </div>
         <ul className="book-awards">
           {season.awards.map((award) => (
@@ -792,12 +795,13 @@ function DepthPhoto({ update }: { update: Update }) {
 
 function PlayoffsTab({ state, update }: { state: DynastyState; update: Update }) {
   const [year, setYear] = useState(String(state.seasons[state.bookIndex]?.year ?? 2027));
+  const brackets = schedulePlayoffs(state);
   return (
     <div className="book-stack">
       <section className="panel" aria-label="Playoffs">
         <div className="panel-header">
           <h2>Playoffs</h2>
-          <p>Each year starts blank. Fill the seeds, teams, and scores yourself.</p>
+          <p>CFP games from a season show up here with the school, the opponent, and the score. Add a year only for other games.</p>
         </div>
         <div className="top-actions">
           <label>
@@ -823,8 +827,9 @@ function PlayoffsTab({ state, update }: { state: DynastyState; update: Update })
             Add playoff year
           </button>
         </div>
+        {brackets.length === 0 ? <p>No playoff games yet.</p> : null}
       </section>
-      {state.playoffs.map((bracket) => (
+      {brackets.map((bracket) => (
         <section key={bracket.id} className="panel" aria-label={`${bracket.year} playoff`}>
           <div className="panel-header">
             <h2>{bracket.year}</h2>
@@ -843,64 +848,48 @@ function PlayoffsTab({ state, update }: { state: DynastyState; update: Update })
                 </tr>
               </thead>
               <tbody>
-                {bracket.games.map((game) => (
-                  <tr key={game.id}>
-                    <td>
-                      <select
-                        aria-label={`Round, ${bracket.year}`}
-                        value={game.round}
-                        onChange={(event) => setPlayoff(update, bracket.id, game.id, { round: event.target.value })}
-                      >
-                        {PLAYOFF_ROUNDS.map((round) => (
-                          <option key={round} value={round}>
-                            {round}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                    {(["seedA", "teamA", "scoreA", "seedB", "teamB", "scoreB"] as const).map((key) => (
-                      <td key={key}>
-                        <input
-                          aria-label={`${key}, ${bracket.year}`}
-                          value={game[key]}
-                          onChange={(event) => setPlayoff(update, bracket.id, game.id, { [key]: event.target.value })}
-                        />
+                {bracket.games.map((game) =>
+                  game.fromSchedule ? (
+                    <tr key={game.id}>
+                      <th scope="row">{game.round}</th>
+                      <td>{game.seedA}</td>
+                      <td>{game.teamA}</td>
+                      <td>{game.scoreA}</td>
+                      <td>{game.seedB}</td>
+                      <td>{game.teamB}</td>
+                      <td>{game.scoreB}</td>
+                    </tr>
+                  ) : (
+                    <tr key={game.id}>
+                      <td>
+                        <select
+                          aria-label={`Round, ${bracket.year}`}
+                          value={game.round}
+                          onChange={(event) => setPlayoff(update, bracket.manualId, game.id, { round: event.target.value })}
+                        >
+                          {PLAYOFF_ROUNDS.map((round) => (
+                            <option key={round} value={round}>
+                              {round}
+                            </option>
+                          ))}
+                        </select>
                       </td>
-                    ))}
-                  </tr>
-                ))}
+                      {(["seedA", "teamA", "scoreA", "seedB", "teamB", "scoreB"] as const).map((key) => (
+                        <td key={key}>
+                          <input
+                            aria-label={`${key}, ${bracket.year}`}
+                            value={game[key]}
+                            onChange={(event) => setPlayoff(update, bracket.manualId, game.id, { [key]: event.target.value })}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ),
+                )}
               </tbody>
             </table>
           </div>
-          <button
-            type="button"
-            className="ghost-btn"
-            onClick={() =>
-              update((current) => ({
-                ...current,
-                playoffs: current.playoffs.map((item) =>
-                  item.id === bracket.id
-                    ? {
-                        ...item,
-                        games: [
-                          ...item.games,
-                          {
-                            id: crypto.randomUUID(),
-                            round: "First round",
-                            seedA: "",
-                            teamA: "",
-                            scoreA: "",
-                            seedB: "",
-                            teamB: "",
-                            scoreB: "",
-                          },
-                        ],
-                      }
-                    : item,
-                ),
-              }))
-            }
-          >
+          <button type="button" className="ghost-btn" onClick={() => update((current) => addPlayoffGame(current, bracket.year))}>
             Add game
           </button>
         </section>
@@ -910,35 +899,35 @@ function PlayoffsTab({ state, update }: { state: DynastyState; update: Update })
 }
 
 function HistoryTab({ state, update }: { state: DynastyState; update: Update }) {
+  const columns = rosterColumns(state);
   return (
     <section className="panel" aria-label="Roster history">
       <div className="panel-header">
         <h2>Roster history</h2>
-        <p>A snapshot of the roster that just played, taken when you advance the season. You can still edit it.</p>
+        <p>The current roster and anyone committed for next season. A past season stays as it was when you moved on.</p>
       </div>
-      {state.rosterHistory.length === 0 ? <p>Advance a season to save the first roster.</p> : null}
       <div className="book-year-cols">
-        {state.rosterHistory.map((snapshot) => (
-          <div key={snapshot.year}>
-            <h3>{snapshot.year}</h3>
-            {snapshot.players.length === 0 ? <p>Empty roster.</p> : null}
+        {columns.map((column) => (
+          <div key={column.key}>
+            <h3>{column.title}</h3>
+            {column.players.length === 0 ? <p>Nobody on this roster yet.</p> : null}
             <ul className="book-depth-list">
-              {snapshot.players.map((player) => (
+              {column.players.map((player) => (
                 <li key={player.id}>
                   <input
-                    aria-label={`${snapshot.year} position`}
+                    aria-label={`${column.title} position`}
                     value={player.position}
-                    onChange={(event) => setHistoryPlayer(update, snapshot.year, player.id, { position: event.target.value })}
+                    onChange={(event) => setColumnPlayer(update, column, player.id, { position: event.target.value })}
                   />
                   <input
-                    aria-label={`${snapshot.year} player`}
+                    aria-label={`${column.title} player`}
                     value={player.name}
-                    onChange={(event) => setHistoryPlayer(update, snapshot.year, player.id, { name: event.target.value })}
+                    onChange={(event) => setColumnPlayer(update, column, player.id, { name: event.target.value })}
                   />
                   <input
-                    aria-label={`${snapshot.year} overall`}
+                    aria-label={`${column.title} overall`}
                     value={player.overall}
-                    onChange={(event) => setHistoryPlayer(update, snapshot.year, player.id, { overall: event.target.value })}
+                    onChange={(event) => setColumnPlayer(update, column, player.id, { overall: event.target.value })}
                   />
                 </li>
               ))}
@@ -959,7 +948,7 @@ function TrophyTab({ state, year, update }: { state: DynastyState; year: number;
     <section className="panel" aria-label="Trophy case">
       <div className="panel-header">
         <h2>Trophy case</h2>
-        <p>A conference title or a national championship on the schedule lands here. Add the others yourself. Nothing is filled in ahead of time.</p>
+        <p>Title wins and awards from a season land here. Add a trophy only when it was not logged on that season.</p>
       </div>
       <div className="top-actions">
         <label>
@@ -1120,6 +1109,22 @@ function setPlayoff(update: Update, yearId: string, gameId: string, patch: Parti
       year.id === yearId ? { ...year, games: year.games.map((game) => (game.id === gameId ? { ...game, ...patch } : game)) } : year,
     ),
   }));
+}
+
+function setColumnPlayer(
+  update: Update,
+  column: { year: number; live: boolean },
+  id: string,
+  patch: Partial<RosterPlayer>,
+) {
+  if (column.live) {
+    update((current) => ({
+      ...current,
+      roster: current.roster.map((player) => (player.id === id ? { ...player, ...patch } : player)),
+    }));
+    return;
+  }
+  setHistoryPlayer(update, column.year, id, patch);
 }
 
 function setHistoryPlayer(update: Update, year: number, id: string, patch: Partial<RosterPlayer>) {
