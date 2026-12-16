@@ -45,6 +45,9 @@ import {
   type Risk,
 } from "@/lib/dynasty";
 import { useDynastyStore } from "@/lib/dynasty-storage";
+import { teamVars } from "@/lib/book";
+import { teamById } from "@/lib/teams";
+import { SeasonBook } from "@/components/SeasonBook";
 
 const RISKS: Risk[] = ["high", "med", "low"];
 const RISK_LABEL: Record<Risk, string> = { high: "High", med: "Medium", low: "Low" };
@@ -70,6 +73,8 @@ export function DynastyApp() {
   const [goalText, setGoalText] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [desk, setDesk] = useState<"book" | "week">("book");
+  const activeBook = state.seasons[state.bookIndex] ?? state.seasons[0];
   const showGame = step.plays && (logging === step.id || Boolean(game?.opponent || game?.result || game?.score));
   const atEnd = state.step >= STEPS.length - 1;
 
@@ -90,13 +95,13 @@ export function DynastyApp() {
   };
 
   return (
-    <div className="app-shell dynasty">
+    <div className="app-shell dynasty" style={teamVars(teamById(activeBook.teamId))}>
       <header className="dynasty-head">
         <div>
           <p className="eyebrow">EA CFB 27</p>
           <h1 className="brand">Dynasty</h1>
           <p className="tagline">
-            The week in front of you. Saved in this browser. Take a backup if you switch devices.
+            A blank season book for each school you take. Saved in this browser. Take a backup if you switch devices.
           </p>
         </div>
         <div className="top-actions">
@@ -128,6 +133,18 @@ export function DynastyApp() {
         </div>
       </header>
 
+      <div className="book-sheets" role="tablist" aria-label="Desk">
+        <button type="button" role="tab" aria-selected={desk === "book"} className={desk === "book" ? "dynasty-chip on" : "dynasty-chip"} onClick={() => setDesk("book")}>
+          Season book
+        </button>
+        <button type="button" role="tab" aria-selected={desk === "week"} className={desk === "week" ? "dynasty-chip on" : "dynasty-chip"} onClick={() => setDesk("week")}>
+          This week
+        </button>
+      </div>
+
+      {desk === "book" ? <SeasonBook state={state} update={update} /> : null}
+      {desk === "week" ? (
+      <>
       <section className="panel dynasty-identity" aria-label="Program">
         <Field label="School">
           <input
@@ -499,6 +516,8 @@ export function DynastyApp() {
           onChange={(event) => update((current) => ({ ...current, notes: event.target.value }))}
         />
       </label>
+      </>
+      ) : null}
     </div>
   );
 }

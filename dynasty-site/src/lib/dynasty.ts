@@ -1,6 +1,10 @@
 /** CFB 27 dynasty desk. Pure rules live here so the weekly traps stay testable. */
 
-export const DYNASTY_SCHEMA_VERSION = 1;
+import { blankSeason, normalizeCoachMarks, normalizeSeasons, type CoachMark, type SeasonLog } from "./book";
+import { teamById } from "./teams";
+
+export const DYNASTY_SCHEMA_VERSION = 2;
+export type { CoachMark, SeasonLog };
 export const VISIT_CAP = 4;
 export const HOURS_PER_PROSPECT = 50;
 export const NIL_OFFER_MULTIPLE = 2;
@@ -157,6 +161,10 @@ export type DynastyState = {
   goals: Goal[];
   games: Record<string, GameLog>;
   notes: string;
+  /** Which season sheet is open. */
+  bookIndex: number;
+  seasons: SeasonLog[];
+  coachMarks: CoachMark[];
 };
 
 export type BriefTone = "now" | "watch" | "clear";
@@ -198,6 +206,9 @@ export function emptyDynasty(): DynastyState {
     goals: [],
     games: {},
     notes: "",
+    bookIndex: 0,
+    seasons: [blankSeason()],
+    coachMarks: [],
   };
 }
 
@@ -625,12 +636,19 @@ export function normalizeDynasty(input: unknown): DynastyState {
       };
     }
   }
+  const savedRole: CoachRole = raw.role === "OC" || raw.role === "DC" ? raw.role : "HC";
+  const hadSeasons = Array.isArray(raw.seasons) && raw.seasons.length > 0;
+  let seasons = normalizeSeasons(raw.seasons, text(raw.school));
+  if (!hadSeasons) seasons = [{ ...seasons[0], role: savedRole }];
+  const bookIndex = clamp(numberOr(raw.bookIndex, 0), 0, Math.max(0, seasons.length - 1));
+  const active = seasons[bookIndex];
+  const activeTeam = active ? teamById(active.teamId) : null;
   return {
     schemaVersion: DYNASTY_SCHEMA_VERSION,
-    school: text(raw.school),
+    school: activeTeam ? activeTeam.name : text(raw.school),
     coach: text(raw.coach),
-    role: raw.role === "OC" || raw.role === "DC" ? raw.role : "HC",
-    conference: text(raw.conference),
+    role: active?.role ?? savedRole,
+    conference: activeTeam ? activeTeam.conference : text(raw.conference),
     season: clamp(numberOr(raw.season, 1), 1, 30),
     step: STEPS.findIndex((step) => step.id === stepAt(numberOr(raw.step, 0)).id),
     points: optionalInt(raw.points),
@@ -645,6 +663,9 @@ export function normalizeDynasty(input: unknown): DynastyState {
     goals: Array.isArray(raw.goals) ? raw.goals.map(normalizeGoal).filter((goal) => goal.text !== "") : [],
     games,
     notes: text(raw.notes),
+    bookIndex,
+    seasons,
+    coachMarks: normalizeCoachMarks(raw.coachMarks),
   };
 }
 

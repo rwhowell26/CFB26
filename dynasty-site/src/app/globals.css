@@ -520,3 +520,265 @@ main { min-height: 100vh; }
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.book-sheets,
+.book-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.book-banner {
+  background: var(--turf);
+  color: var(--team-ink, #f4fff7);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem 1.1rem;
+  box-shadow: var(--shadow);
+}
+
+.book-banner h2,
+.book-kicker,
+.book-record {
+  margin: 0;
+}
+
+.book-banner h2 {
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 0.95;
+}
+
+.book-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.book-record {
+  margin-top: 0.7rem;
+  max-width: 40rem;
+}
+
+.book-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.book-picks label,
+.book-staff {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.book-picks input,
+.book-picks select,
+.book-table input,
+.book-table select,
+.book-leaders input,
+.book-awards input,
+.book-coaches input,
+.book-depth-list input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: #fffef9;
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 0.45rem 0.6rem;
+  font-size: 1rem;
+  letter-spacing: 0;
+  font-weight: 500;
+  text-transform: none;
+}
+
+.book-banner .book-picks input,
+.book-banner .book-picks select {
+  background: #fffef9;
+  color: var(--ink);
+}
+
+.book-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(17rem, 0.8fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.book-side {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.book-depth {
+  grid-column: 1 / -1;
+}
+
+.book-table-wrap {
+  overflow-x: auto;
+}
+
+.book-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.book-table th,
+.book-table td {
+  padding: 0.28rem 0.3rem;
+  text-align: left;
+  vertical-align: middle;
+  border-top: 1px solid var(--line);
+}
+
+.book-table thead th {
+  border-top: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.book-table th[scope="row"] {
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.book-table input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--turf);
+}
+
+.book-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0.55rem;
+}
+
+.book-subhead {
+  margin: 0.9rem 0 0.45rem;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-size: 1.25rem;
+}
+
+.book-leaders,
+.book-awards,
+.book-coaches,
+.book-depth-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.book-leaders li,
+.book-awards li,
+.book-coaches li,
+.book-staff,
+.book-depth-list li {
+  display: grid;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.book-leaders li {
+  grid-template-columns: minmax(8rem, 1.3fr) 1fr 4.5rem 5rem;
+}
+
+.book-awards li,
+.book-staff {
+  grid-template-columns: 1fr 1fr;
+}
+
+.book-coaches li {
+  grid-template-columns: 1.2fr 1fr 3.2rem 3.2rem;
+}
+
+.book-depth-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.book-depth-list li {
+  grid-template-columns: 3.2rem 3.4rem 1fr;
+}
+
+.book-depth-list span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.book-records {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.8rem;
+}
+
+.book-record-col h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  font-size: 1.25rem;
+}
+
+.book-record-col ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.book-record-col li {
+  display: grid;
+  grid-template-columns: 0.7rem 1fr auto;
+  gap: 0.4rem;
+  align-items: center;
+  padding: 0.28rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.book-record-col i {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 99px;
+}
+
+.book-tree td {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.book-tree td span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 980px) {
+  .book-sheet,
+  .book-depth-cols,
+  .book-leaders li {
+    grid-template-columns: 1fr;
+  }
+}
