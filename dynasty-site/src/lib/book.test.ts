@@ -40,6 +40,8 @@ test("a new season sheet has the format and none of the old roster", () => {
   ];
   assert.ok(names.every((name) => name === ""));
   assert.equal(season.games[0].label, "Week 1");
+  assert.equal(season.games.filter((game) => game.label.startsWith("Week ")).length, 14);
+  assert.equal(season.games.some((game) => game.label === "Week 15"), false);
   assert.equal(season.games.at(-1)?.label, "CFP National Championship");
   assert.equal(season.offense[0].position, "QB");
   assert.equal(season.defense[0].position, "LE");
@@ -291,6 +293,29 @@ test("a saved linebacker keeps his spot under the new name", () => {
   assert.equal(state.seasons[0]?.defense[7]?.position, "Mike");
   assert.equal(state.seasons[0]?.defense[8]?.position, "Will");
   assert.equal(state.seasons[0]?.defense[6]?.name, "Cam");
+});
+
+test("a saved week 15 drops off and the later games stay put", () => {
+  const weeks = Array.from({ length: 15 }, (_, index) => ({
+    id: `s-w${index + 1}`,
+    label: `Week ${index + 1}`,
+    opponentId: index === 0 ? "201" : index === 14 ? "333" : "",
+    opponent: index === 0 ? "Oklahoma" : index === 14 ? "Alabama" : "",
+  }));
+  const state = normalizeDynasty({
+    recruits: [],
+    seasons: [
+      {
+        id: "s",
+        games: [...weeks, { id: "s-ccg", label: "Conference Championship", opponentId: "251", opponent: "Texas", score: "21-14", result: "W" }],
+      },
+    ],
+  });
+  const games = state.seasons[0].games;
+  assert.equal(games.some((game) => game.label === "Week 15"), false);
+  assert.equal(games.find((game) => game.label === "Week 1")?.opponent, "Oklahoma");
+  assert.equal(games.find((game) => game.label === "Conference Championship")?.opponent, "Texas");
+  assert.equal(games.find((game) => game.label === "Conference Championship")?.result, "W");
 });
 
 test("an older backup opens as a blank book", () => {

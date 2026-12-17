@@ -198,7 +198,7 @@ export type RecordColumn = {
 };
 
 const SCHEDULE: { id: string; label: string }[] = [
-  ...Array.from({ length: 15 }, (_, index) => ({ id: `w${index + 1}`, label: `Week ${index + 1}` })),
+  ...Array.from({ length: 14 }, (_, index) => ({ id: `w${index + 1}`, label: `Week ${index + 1}` })),
   { id: "ccg", label: "Conference Championship" },
   { id: "cfp1", label: "CFP Round One" },
   { id: "cfp2", label: "CFP Quarterfinal" },
@@ -1092,26 +1092,50 @@ function normalizeSeason(input: unknown, index: number): SeasonLog {
   };
 }
 
+function scheduleKey(id: string, label: string): string {
+  const fromId = id.match(/-(w\d+|ccg|cfp[1-4])$/)?.[1];
+  if (fromId) return fromId;
+  const week = label.match(/^Week (\d+)$/i);
+  if (week) return `w${Number(week[1])}`;
+  if (label === "Conference Championship") return "ccg";
+  if (label === "CFP Round One") return "cfp1";
+  if (label === "CFP Quarterfinal") return "cfp2";
+  if (label === "CFP Semifinal") return "cfp3";
+  if (label === "CFP National Championship") return "cfp4";
+  return "";
+}
+
+function readSavedGame(raw: Partial<BookGame>, game: BookGame): BookGame {
+  const score = text(raw.score);
+  const parsed = scoreResult(score);
+  const opponentId = text(raw.opponentId);
+  const known = opponentId === "bye" || teamById(opponentId) ? opponentId : "";
+  return {
+    ...game,
+    site: raw.site === "vs" || raw.site === "at" ? raw.site : "",
+    date: text(raw.date),
+    opponentId: known,
+    opponent: known === "bye" ? "Bye" : text(raw.opponent),
+    opponentCoach: text(raw.opponentCoach),
+    score: known === "bye" ? "" : score,
+    result: known === "bye" ? "" : parsed || (raw.result === "W" || raw.result === "L" ? raw.result : ""),
+    conference: raw.conference === true,
+  };
+}
+
 function normalizeGames(input: unknown, seasonId: string): BookGame[] {
   const base = blankSeason(FIRST_YEAR, seasonId).games;
   if (!Array.isArray(input)) return base;
-  return base.map((game, index) => {
-    const raw = (input[index] ?? {}) as Partial<BookGame>;
-    const score = text(raw.score);
-    const parsed = scoreResult(score);
-    const opponentId = text(raw.opponentId);
-    const known = opponentId === "bye" || teamById(opponentId) ? opponentId : "";
-    return {
-      ...game,
-      site: raw.site === "vs" || raw.site === "at" ? raw.site : "",
-      date: text(raw.date),
-      opponentId: known,
-      opponent: text(raw.opponent),
-      opponentCoach: text(raw.opponentCoach),
-      score,
-      result: parsed || (raw.result === "W" || raw.result === "L" ? raw.result : ""),
-      conference: raw.conference === true,
-    };
+  const saved = new Map<string, Partial<BookGame>>();
+  for (const item of input) {
+    const raw = (item ?? {}) as Partial<BookGame>;
+    const key = scheduleKey(text(raw.id), text(raw.label));
+    if (key === "" || key === "w15") continue;
+    saved.set(key, raw);
+  }
+  return base.map((game) => {
+    const raw = saved.get(scheduleKey(game.id, game.label));
+    return raw ? readSavedGame(raw, game) : game;
   });
 }
 

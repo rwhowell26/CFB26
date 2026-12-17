@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DepthChartRead } from "@/components/DepthChartRead";
 import { TrophyArt } from "@/components/TrophyArt";
 import { CHART_POSITIONS, applyDepthRoster, chartGroups, nextDepth, shiftDepth } from "@/lib/depth-chart";
@@ -51,7 +51,7 @@ import {
   type SeasonStats,
 } from "@/lib/book";
 import type { CoachRole, DynastyState } from "@/lib/dynasty";
-import { CONFERENCES, TEAMS, teamById } from "@/lib/teams";
+import { CONFERENCES, TEAMS, teamById, teamLogoUrl, type CollegeTeam } from "@/lib/teams";
 
 type Update = (recipe: (state: DynastyState) => DynastyState) => void;
 
@@ -252,7 +252,7 @@ function RecordsTab({ state, seasonId, update }: { state: DynastyState; seasonId
           <div className="panel-header">
             <h2>Schedule</h2>
             <p>
-              {formatMark(mark.overall)} overall, {formatMark(mark.conference)} conference. Enter the score as yours, then theirs. The result fills in from that. CFP games also show on the Playoffs tab.
+              {formatMark(mark.overall)} overall, {formatMark(mark.conference)} conference. The schedule runs through week 14. Mark a bye on a week you do not play. Enter the score as yours, then theirs. The result fills in from that. CFP games also show on the Playoffs tab.
             </p>
           </div>
           <div className="book-table-wrap">
@@ -429,19 +429,23 @@ function GameRow({
         </select>
       </td>
       <td>
-        <select aria-label={`Opponent, ${game.label}`} value={game.opponentId} onChange={(event) => onChange((row) => setOpponent(row, event.target.value))}>
-          <option value="">Opponent</option>
-          <option value="bye">Bye</option>
-          {CONFERENCES.map((conference) => (
-            <optgroup key={conference} label={conference}>
-              {TEAMS.filter((item) => item.conference === conference).map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <div className="book-opponent">
+          <TeamMenu
+            label={`Opponent, ${game.label}`}
+            value={game.opponentId}
+            onChange={(opponentId) => onChange((row) => setOpponent(row, opponentId))}
+          />
+          {game.label.startsWith("Week ") ? (
+            <button
+              type="button"
+              className={game.opponentId === "bye" ? "primary-btn" : "ghost-btn"}
+              aria-pressed={game.opponentId === "bye"}
+              onClick={() => onChange((row) => setOpponent(row, row.opponentId === "bye" ? "" : "bye"))}
+            >
+              Bye
+            </button>
+          ) : null}
+        </div>
       </td>
       <td>
         <input
@@ -471,6 +475,107 @@ function GameRow({
         />
       </td>
     </tr>
+  );
+}
+
+function TeamLogo({ team }: { team: CollegeTeam }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return (
+      <span className="team-logo team-logo-fallback" aria-hidden>
+        {team.name.slice(0, 1)}
+      </span>
+    );
+  }
+  return (
+    <img
+      className="team-logo"
+      src={teamLogoUrl(team.id)}
+      alt=""
+      width={22}
+      height={22}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function TeamMenu({ label, value, onChange }: { label: string; value: string; onChange: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [place, setPlace] = useState({ top: 0, left: 0, width: 220 });
+  const root = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const team = teamById(value);
+  const paint = team ? schedulePaint(team) : null;
+  const placeMenu = () => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    setPlace({ top: rect.bottom + 4, left: rect.left, width: Math.max(rect.width, 220) });
+  };
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    placeMenu();
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", placeMenu);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", placeMenu);
+    };
+  }, [open]);
+  return (
+    <div className="team-menu" ref={root}>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="team-menu-button"
+        aria-label={label}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        style={paint ? { background: paint.background, color: paint.color } : undefined}
+        onClick={() => setOpen((current) => !current)}
+      >
+        {team ? <TeamLogo team={team} /> : null}
+        <span>{team ? team.name : "Opponent"}</span>
+      </button>
+      {open ? (
+        <div className="team-menu-list" role="listbox" aria-label={label} style={{ top: place.top, left: place.left, width: place.width }}>
+          <button type="button" role="option" aria-selected={value === ""} onClick={() => { onChange(""); setOpen(false); }}>
+            Opponent
+          </button>
+          {CONFERENCES.map((conference) => (
+            <div key={conference}>
+              <p>{conference}</p>
+              {TEAMS.filter((item) => item.conference === conference).map((item) => {
+                const colors = schedulePaint(item);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="option"
+                    aria-selected={item.id === value}
+                    style={{ background: colors.background, color: colors.color }}
+                    onClick={() => {
+                      onChange(item.id);
+                      setOpen(false);
+                    }}
+                  >
+                    <TeamLogo team={item} />
+                    {item.name}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 

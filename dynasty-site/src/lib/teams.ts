@@ -156,3 +156,8 @@ const BY_ID = new Map(TEAMS.map((team) => [team.id, team]));
 export function teamById(id: string): CollegeTeam | null {
   return BY_ID.get(id) ?? null;
 }
+
+/** ESPN mark for an FBS school id. The dynasty list uses those ids. */
+export function teamLogoUrl(id: string): string {
+  return `https://a.espncdn.com/i/teamlogos/ncaa/500/${id}.png`;
+}

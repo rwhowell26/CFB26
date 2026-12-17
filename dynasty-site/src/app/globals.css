@@ -933,6 +933,73 @@ main { min-height: 100vh; }
   color: var(--muted);
 }
 
+.book-opponent {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.team-menu {
+  position: relative;
+  min-width: 9.5rem;
+  flex: 1;
+}
+
+.team-menu-button,
+.team-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffef9;
+  color: var(--ink);
+  padding: 0.4rem 0.55rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.team-menu-list {
+  position: fixed;
+  z-index: 30;
+  max-height: 18rem;
+  overflow: auto;
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.4rem;
+  border-radius: 12px;
+  background: #fffef9;
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px rgba(12, 20, 16, 0.18);
+}
+
+.team-menu-list p {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.team-logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex: none;
+}
+
+.team-logo-fallback {
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.35);
+  font-size: 0.75rem;
+}
+
 .book-row-team th,
 .book-row-team td {
   color: var(--row-ink, inherit);
