@@ -55,7 +55,11 @@ test("National titles stay filled; SEC conference cells start empty", () => {
 
 test("Big 12 board keeps conference sports with empty champion cells", () => {
   assert.equal(NCAA_BIG12_SPORTS.length, 25);
-  assert.equal(NCAA_BIG12_BOARD.years[0], "1996-97");
+  // Spring 1996 softball (academic 1995-96) is the first Big 12 championship.
+  assert.equal(NCAA_BIG12_BOARD.years[0], "1995-96");
+  assert.ok(NCAA_BIG12_BOARD.years.includes("1995-96"));
+  assert.ok(NCAA_BIG12_SPORTS.some((sport) => sport.id === "Softball"));
+  assert.equal(titleCell("Softball", "1995-96", null, null, NCAA_BIG12_BOARD).kind, "empty");
   assert.equal(NCAA_BIG12_BOARD.years.at(-1), "2028-29");
   for (const sport of NCAA_BIG12_SPORTS) {
     for (const year of NCAA_BIG12_BOARD.years) {

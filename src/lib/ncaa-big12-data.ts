@@ -54,6 +54,7 @@ export const NCAA_BIG12_DATA: NcaaNationalFile = {
       "id": "1989",
       "label": "1990s",
       "years": [
+        "1995-96",
         "1996-97",
         "1997-98",
         "1998-99"
