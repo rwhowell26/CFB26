@@ -1,13 +1,30 @@
 "use client";
 
-import { Fragment } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  closestCenter,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { Fragment, useRef, useState, type CSSProperties } from "react";
 import { TeamLogo } from "@/components/TeamLogo";
 import { assignField, bestTeamByConference } from "@/lib/cbb-bracket";
 import {
   type FirstRoundSlot,
   type RegionBracket,
   type RegionId,
+  applyOccupancy,
+  occupantKey,
+  occupancyChanged,
+  occupancyOf,
   placeBracket,
+  swapOccupancy,
   REGION_META,
 } from "@/lib/cbb-place-bracket";
 import { formatRecord } from "@/lib/cbb-metrics";
@@ -56,6 +73,8 @@ type Props = {
   snapshots: CbbSnapshot[];
   viewingId: string | null;
   onViewingId: (id: string | null) => void;
+  placements: Record<string, Record<string, string>>;
+  onPlacements: (next: Record<string, Record<string, string>>) => void;
 };
 
 type RowModel = {
@@ -65,6 +84,7 @@ type RowModel = {
   placeholder?: string;
   playIn?: boolean;
   receivesPlayIn?: boolean;
+  occupantId?: string;
 };
 
 function slotBySeed(region: RegionBracket, seed: number): FirstRoundSlot {
@@ -90,13 +110,9 @@ function gameRow(index: number): number {
   return index < 8 ? index + 1 : index + 2;
 }
 
-function TeamRow({ seed, team, placeholder, playIn, receivesPlayIn }: RowModel) {
-  const color = chipColor(team);
+function rowBody({ seed, team, placeholder, playIn }: RowModel) {
   return (
-    <div
-      className={`cbb-br-row${team ? "" : " is-open"}${receivesPlayIn ? " is-recv" : ""}`}
-      style={color ? { ["--chip-color" as string]: color } : undefined}
-    >
+    <>
       {seed !== "" ? <span className="cbb-br-seed">{seed}</span> : null}
       {team ? <TeamLogo team={team} /> : null}
       <span className="cbb-br-name">
@@ -109,7 +125,105 @@ function TeamRow({ seed, team, placeholder, playIn, receivesPlayIn }: RowModel) 
               : ""}
         </em>
       </span>
-    </div>
+    </>
+  );
+}
+
+function TeamRow({
+  seed,
+  team,
+  placeholder,
+  playIn,
+  receivesPlayIn,
+  occupantId,
+  picked,
+  onPick,
+}: RowModel & {
+  picked?: boolean;
+  onPick?: (occupantId: string) => void;
+}) {
+  const color = chipColor(team);
+  const style = color ? { ["--chip-color" as string]: color } : undefined;
+  const model: RowModel = { seed, team, placeholder, playIn, receivesPlayIn, occupantId };
+  if (!team || !occupantId) {
+    return (
+      <div
+        className={`cbb-br-row${team ? "" : " is-open"}${receivesPlayIn ? " is-recv" : ""}`}
+        style={style}
+      >
+        {rowBody(model)}
+      </div>
+    );
+  }
+  return (
+    <MovableTeamRow
+      seed={seed}
+      team={team}
+      placeholder={placeholder}
+      playIn={playIn}
+      occupantId={occupantId}
+      picked={Boolean(picked)}
+      onPick={onPick}
+      style={style}
+    />
+  );
+}
+
+function MovableTeamRow({
+  seed,
+  team,
+  placeholder,
+  playIn,
+  occupantId,
+  picked,
+  onPick,
+  style,
+}: {
+  seed: number | string;
+  team: CbbTeam;
+  placeholder?: string;
+  playIn?: boolean;
+  occupantId: string;
+  picked: boolean;
+  onPick?: (occupantId: string) => void;
+  style?: CSSProperties;
+}) {
+  const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
+    id: occupantId,
+    data: { occupantId, teamId: team.id },
+  });
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: occupantId,
+    data: { occupantId, teamId: team.id },
+  });
+  const setRefs = (node: HTMLElement | null) => {
+    setDragRef(node);
+    setDropRef(node);
+  };
+  const className = [
+    "cbb-br-row is-team",
+    picked ? "is-picked" : "",
+    isOver && !isDragging ? "is-over" : "",
+    isDragging ? "is-dragging" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (
+    <button
+      type="button"
+      ref={setRefs}
+      className={className}
+      style={style}
+      data-occupant={occupantId}
+      data-team-id={team.id}
+      {...attributes}
+      {...listeners}
+      aria-pressed={picked}
+      aria-label={`Move ${team.shortName}`}
+      onClick={() => onPick?.(occupantId)}
+    >
+      {rowBody({ seed, team, placeholder, playIn, occupantId })}
+    </button>
   );
 }
 
@@ -118,16 +232,24 @@ function GameBubble({
   bottom,
   playIn,
   label,
+  pickedId,
+  onPick,
 }: {
   top: RowModel;
   bottom: RowModel;
   playIn?: boolean;
   label?: string;
+  pickedId?: string | null;
+  onPick?: (occupantId: string) => void;
 }) {
   return (
     <article className={`cbb-br-bubble${playIn ? " is-or" : ""}`} aria-label={label}>
-      <TeamRow {...top} />
-      <TeamRow {...bottom} />
+      <TeamRow {...top} picked={Boolean(top.occupantId && top.occupantId === pickedId)} onPick={onPick} />
+      <TeamRow
+        {...bottom}
+        picked={Boolean(bottom.occupantId && bottom.occupantId === pickedId)}
+        onPick={onPick}
+      />
     </article>
   );
 }
@@ -155,20 +277,34 @@ function BracketJoin({ column, row, span }: { column: number; row: number; span:
   );
 }
 
-function PlayInBubble({ slot, teamsById }: { slot: FirstRoundSlot; teamsById: Map<string, CbbTeam> }) {
+function PlayInBubble({
+  slot,
+  teamsById,
+  pickedId,
+  onPick,
+}: {
+  slot: FirstRoundSlot;
+  teamsById: Map<string, CbbTeam>;
+  pickedId?: string | null;
+  onPick?: (occupantId: string) => void;
+}) {
   if (!slot.playIn) return null;
   const [leftId, rightId] = slot.playIn.teamIds;
   return (
     <GameBubble
       playIn
       label={`Opening Round · ${slot.seed} seed`}
+      pickedId={pickedId}
+      onPick={onPick}
       top={{
         seed: slot.seed,
         team: teamsById.get(leftId),
         trueSeed: slot.trueSeeds[0],
+        occupantId: occupantKey(slot.region, slot.seed, 0),
       }}
       bottom={{
         seed: slot.seed,
+        occupantId: occupantKey(slot.region, slot.seed, 1),
         team: teamsById.get(rightId),
         trueSeed: slot.trueSeeds[1],
       }}
@@ -181,11 +317,15 @@ function FirstRoundBubble({
   high,
   low,
   teamsById,
+  pickedId,
+  onPick,
 }: {
   region: RegionBracket;
   high: number;
   low: number;
   teamsById: Map<string, CbbTeam>;
+  pickedId?: string | null;
+  onPick?: (occupantId: string) => void;
 }) {
   const top = slotBySeed(region, high);
   const bottom = slotBySeed(region, low);
@@ -194,11 +334,23 @@ function FirstRoundBubble({
   return (
     <GameBubble
       label={`${region.label} ${high} vs ${low}`}
-      top={{ seed: high, team: topTeam, trueSeed: top.trueSeeds[0] }}
+      pickedId={pickedId}
+      onPick={onPick}
+      top={{
+        seed: high,
+        team: topTeam,
+        trueSeed: top.trueSeeds[0],
+        occupantId: top.teamId ? occupantKey(region.id, high, 0) : undefined,
+      }}
       bottom={
         bottom.playIn
           ? { seed: low, placeholder: "OR winner", receivesPlayIn: true }
-          : { seed: low, team: bottomTeam, trueSeed: bottom.trueSeeds[0] }
+          : {
+              seed: low,
+              team: bottomTeam,
+              trueSeed: bottom.trueSeeds[0],
+              occupantId: bottom.teamId ? occupantKey(region.id, low, 0) : undefined,
+            }
       }
     />
   );
@@ -209,11 +361,15 @@ function HalfBracket({
   bottom,
   teamsById,
   flip,
+  pickedId,
+  onPick,
 }: {
   top: RegionBracket;
   bottom: RegionBracket;
   teamsById: Map<string, CbbTeam>;
   flip?: boolean;
+  pickedId?: string | null;
+  onPick?: (occupantId: string) => void;
 }) {
   const regions = [top, bottom];
   return (
@@ -232,7 +388,7 @@ function HalfBracket({
             return (
               <Fragment key={`${region.id}-${high}-${low}`}>
                 <div className="cbb-br-or-cell" style={{ gridColumn: COL.or, gridRow: row }}>
-                  <PlayInBubble slot={lowSlot} teamsById={teamsById} />
+                  <PlayInBubble slot={lowSlot} teamsById={teamsById} pickedId={pickedId} onPick={onPick} />
                 </div>
                 <div
                   className={`cbb-br-feed${lowSlot.playIn ? " is-on" : ""}`}
@@ -246,7 +402,14 @@ function HalfBracket({
                   ) : null}
                 </div>
                 <div className="cbb-br-r64-cell" style={{ gridColumn: COL.r64, gridRow: row }}>
-                  <FirstRoundBubble region={region} high={high} low={low} teamsById={teamsById} />
+                  <FirstRoundBubble
+                    region={region}
+                    high={high}
+                    low={low}
+                    teamsById={teamsById}
+                    pickedId={pickedId}
+                    onPick={onPick}
+                  />
                 </div>
               </Fragment>
             );
@@ -321,10 +484,17 @@ export function BracketTab({
   snapshots,
   viewingId,
   onViewingId,
+  placements,
+  onPlacements,
 }: Props) {
   const teamsById = new Map(teams.map((team) => [team.id, team]));
   const latest = snapshots[0] ?? null;
   const viewing = snapshots.find((item) => item.id === viewingId) ?? latest;
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
+  const [picked, setPicked] = useState<{ snapshotId: string; occupantId: string } | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const suppressClick = useRef(false);
+  const pickedId = viewing && picked?.snapshotId === viewing.id ? picked.occupantId : null;
 
   if (!viewing) {
     return (
@@ -349,9 +519,61 @@ export function BracketTab({
     conferences,
     bestTeamByConference(teams, teamsById, metrics),
   );
-  const placed = placeBracket(assignment.field, teamsById);
+  const autoPlaced = placeBracket(assignment.field, teamsById);
+  const occupancy = placements[viewing.id] ?? occupancyOf(autoPlaced);
+  const placed = applyOccupancy(autoPlaced, occupancy, assignment.field);
+  const dirty = occupancyChanged(autoPlaced, occupancyOf(placed));
   const sums = Object.values(placed.regions).map((region) => region.trueSeedSum);
   const spread = Math.max(...sums) - Math.min(...sums);
+  const activeTeam = activeId ? teamsById.get(occupancyOf(placed)[activeId] ?? "") : undefined;
+
+  const commitOccupancy = (next: Record<string, string>) => {
+    const copy = { ...placements };
+    if (!occupancyChanged(autoPlaced, next)) delete copy[viewing.id];
+    else copy[viewing.id] = next;
+    onPlacements(copy);
+  };
+
+  const swapTeams = (leftId: string, rightId: string) => {
+    if (!leftId || !rightId || leftId === rightId) return;
+    commitOccupancy(swapOccupancy(occupancyOf(placed), leftId, rightId));
+    setPicked(null);
+  };
+
+  const onPick = (occupantId: string) => {
+    if (suppressClick.current) return;
+    if (pickedId && pickedId !== occupantId) {
+      swapTeams(pickedId, occupantId);
+      return;
+    }
+    setPicked((current) =>
+      current?.snapshotId === viewing.id && current.occupantId === occupantId
+        ? null
+        : { snapshotId: viewing.id, occupantId },
+    );
+  };
+
+  const onDragStart = (event: DragStartEvent) => {
+    suppressClick.current = true;
+    setActiveId(String(event.active.id));
+  };
+
+  const onDragEnd = (event: DragEndEvent) => {
+    setActiveId(null);
+    const overId = event.over ? String(event.over.id) : null;
+    const fromId = String(event.active.id);
+    if (overId && overId !== fromId) swapTeams(fromId, overId);
+    window.setTimeout(() => {
+      suppressClick.current = false;
+    }, 0);
+  };
+
+  const resetPlacement = () => {
+    const copy = { ...placements };
+    delete copy[viewing.id];
+    onPlacements(copy);
+    setPicked(null);
+  };
 
   return (
     <div className="cbb-bracket-tab">
@@ -363,54 +585,89 @@ export function BracketTab({
             true-seed spread {spread}
           </p>
         </header>
-        <label className="week-select">
-          Seed list
-          <select value={viewing.id} onChange={(event) => onViewingId(event.target.value || null)}>
-            {snapshots.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-                {item.id === latest?.id ? " · latest" : ""}
-              </option>
-            ))}
-          </select>
-        </label>
+        <p className="cbb-br-hint">Drag a team onto another, or click two teams, to swap.</p>
+        <div className="cbb-br-bar-actions">
+          {dirty ? (
+            <button type="button" className="ghost-btn" onClick={resetPlacement}>
+              Reset
+            </button>
+          ) : null}
+          <label className="week-select">
+            Seed list
+            <select value={viewing.id} onChange={(event) => onViewingId(event.target.value || null)}>
+              {snapshots.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                  {item.id === latest?.id ? " · latest" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </section>
 
-      <div className="cbb-br-frame">
-        <HalfBracket
-          top={placed.regions.east}
-          bottom={placed.regions.midwest}
-          teamsById={teamsById}
-        />
-        <aside className="cbb-br-ff">
-          <p>Final Four · Detroit</p>
-          <div className="cbb-br-bubble cbb-br-ff-semi">
-            <TeamRow seed="" placeholder={REGION_META.east.label} />
-            <TeamRow seed="" placeholder={REGION_META.midwest.label} />
-          </div>
-          <div className="cbb-br-bubble cbb-br-champ is-open">
-            <TeamRow seed="" placeholder="Championship" />
-            <TeamRow seed="" placeholder="April · Detroit" />
-          </div>
-          <div className="cbb-br-bubble cbb-br-ff-semi">
-            <TeamRow seed="" placeholder={REGION_META.west.label} />
-            <TeamRow seed="" placeholder={REGION_META.south.label} />
-          </div>
-          <ol className="cbb-br-balance">
-            {(["east", "west", "south", "midwest"] as RegionId[]).map((id) => (
-              <li key={id}>
-                {placed.regions[id].label} {placed.regions[id].trueSeedSum}
-              </li>
-            ))}
-          </ol>
-        </aside>
-        <HalfBracket
-          top={placed.regions.west}
-          bottom={placed.regions.south}
-          teamsById={teamsById}
-          flip
-        />
-      </div>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+        onDragCancel={() => {
+          setActiveId(null);
+          window.setTimeout(() => {
+            suppressClick.current = false;
+          }, 0);
+        }}
+      >
+        <div className="cbb-br-frame">
+          <HalfBracket
+            top={placed.regions.east}
+            bottom={placed.regions.midwest}
+            teamsById={teamsById}
+            pickedId={pickedId}
+            onPick={onPick}
+          />
+          <aside className="cbb-br-ff">
+            <p>Final Four · Detroit</p>
+            <div className="cbb-br-bubble cbb-br-ff-semi">
+              <TeamRow seed="" placeholder={REGION_META.east.label} />
+              <TeamRow seed="" placeholder={REGION_META.midwest.label} />
+            </div>
+            <div className="cbb-br-bubble cbb-br-champ is-open">
+              <TeamRow seed="" placeholder="Championship" />
+              <TeamRow seed="" placeholder="April · Detroit" />
+            </div>
+            <div className="cbb-br-bubble cbb-br-ff-semi">
+              <TeamRow seed="" placeholder={REGION_META.west.label} />
+              <TeamRow seed="" placeholder={REGION_META.south.label} />
+            </div>
+            <ol className="cbb-br-balance">
+              {(["east", "west", "south", "midwest"] as RegionId[]).map((id) => (
+                <li key={id}>
+                  {placed.regions[id].label} {placed.regions[id].trueSeedSum}
+                </li>
+              ))}
+            </ol>
+          </aside>
+          <HalfBracket
+            top={placed.regions.west}
+            bottom={placed.regions.south}
+            teamsById={teamsById}
+            flip
+            pickedId={pickedId}
+            onPick={onPick}
+          />
+        </div>
+        <DragOverlay dropAnimation={null}>
+          {activeTeam ? (
+            <div className="cbb-br-row is-team is-overlay" style={chipColor(activeTeam) ? { ["--chip-color" as string]: chipColor(activeTeam) } : undefined}>
+              <TeamLogo team={activeTeam} />
+              <span className="cbb-br-name">
+                <strong>{activeTeam.shortName}</strong>
+              </span>
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
     </div>
   );
 }

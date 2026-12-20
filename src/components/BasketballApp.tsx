@@ -89,6 +89,7 @@ export function BasketballApp() {
     eliminatorLockedIds?: string[];
     eliminatorEliminatedIds?: string[];
     contentionApprovedIds?: string[] | null;
+    bracketPlacements?: Record<string, Record<string, string>>;
   }) => {
     setStore({
       ...store,
@@ -101,6 +102,7 @@ export function BasketballApp() {
         next.contentionApprovedIds === undefined
           ? store.contentionApprovedIds
           : next.contentionApprovedIds,
+      bracketPlacements: next.bracketPlacements ?? store.bracketPlacements,
     });
   };
 
@@ -209,6 +211,8 @@ export function BasketballApp() {
           snapshots={store.snapshots}
           viewingId={store.viewingId}
           onViewingId={(id) => patchStore({ viewingId: id })}
+          placements={store.bracketPlacements ?? {}}
+          onPlacements={(bracketPlacements) => patchStore({ bracketPlacements })}
         />
       ) : tab === "eliminator" ? (
         <EliminatorTab
