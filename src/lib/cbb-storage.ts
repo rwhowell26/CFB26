@@ -14,7 +14,30 @@ function emptyStore(): CbbStore {
     eliminatorLockedIds: [],
     eliminatorEliminatedIds: [],
     contentionApprovedIds: null,
+    bracketPlacements: {},
   };
+}
+
+function sanitizeOccupancy(value: unknown): Record<string, string> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const occupancy: Record<string, string> = {};
+  for (const [key, teamId] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof teamId === "string" && teamId && /^[a-z]+:\d+:[01]$/.test(key)) {
+      occupancy[key] = teamId;
+    }
+  }
+  return occupancy;
+}
+
+function sanitizePlacements(value: unknown): Record<string, Record<string, string>> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const placements: Record<string, Record<string, string>> = {};
+  for (const [snapshotId, occupancy] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof snapshotId !== "string") continue;
+    const clean = sanitizeOccupancy(occupancy);
+    if (Object.keys(clean).length) placements[snapshotId] = clean;
+  }
+  return placements;
 }
 
 function sanitizeIdList(value: unknown): string[] {
@@ -120,6 +143,7 @@ function normalizeStore(parsed: Partial<CbbStore> | null): CbbStore {
     contentionApprovedIds: Array.isArray(parsed.contentionApprovedIds)
       ? sanitizeIdList(parsed.contentionApprovedIds)
       : null,
+    bracketPlacements: sanitizePlacements(parsed.bracketPlacements),
   };
 }
 

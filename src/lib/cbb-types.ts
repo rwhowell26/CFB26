@@ -111,4 +111,6 @@ export type CbbStore = {
   eliminatorEliminatedIds: string[];
   /** Approved In Contention roster. Null until the tab seeds from the current criteria. */
   contentionApprovedIds: string[] | null;
+  /** Manual first-round / Opening Round seating, keyed by snapshot id then occupant key. */
+  bracketPlacements: Record<string, Record<string, string>>;
 };

@@ -3531,6 +3531,26 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
   padding: 0.18rem 0.55rem;
 }
 
+.cbb-br-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.cbb-br-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: none;
+}
+
+.cbb-mode.is-bracket .cbb-br-bar .ghost-btn {
+  padding: 0.22rem 0.7rem;
+  font-size: 0.72rem;
+}
+
 .cbb-br-bar .panel-header p:not(.eyebrow) {
   display: none;
 }
@@ -3706,6 +3726,49 @@ body:has(.cbb-mode.is-bracket) .sport-bar {
   min-height: 0;
   padding: 0.02rem 0.22rem 0.02rem 0.12rem;
   border-inline-start: 3px solid var(--chip-color, transparent);
+}
+
+button.cbb-br-row {
+  appearance: none;
+  border: 0;
+  border-inline-start: 3px solid var(--chip-color, transparent);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  text-align: inherit;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+button.cbb-br-row:active {
+  cursor: grabbing;
+}
+
+button.cbb-br-row:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--turf-deep);
+}
+
+.cbb-br-row.is-team.is-picked,
+.cbb-br-row.is-team.is-over {
+  background: rgba(31, 107, 69, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(31, 107, 69, 0.45);
+}
+
+.cbb-br-row.is-team.is-dragging {
+  opacity: 0.35;
+}
+
+.cbb-br-row.is-overlay {
+  background: var(--panel);
+  border: 1px solid rgba(31, 107, 69, 0.35);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  padding: 0.12rem 0.35rem;
+  min-height: 1.4rem;
+  width: max-content;
+  cursor: grabbing;
 }
 
 .cbb-br-row + .cbb-br-row {

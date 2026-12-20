@@ -323,3 +323,134 @@ export function slotTeams(slot: FirstRoundSlot): string[] {
   if (slot.playIn) return [...slot.playIn.teamIds];
   return slot.teamId ? [slot.teamId] : [];
 }
+
+/** Occupant id for a first-round bye (index 0) or Opening Round team (0/1). */
+export function occupantKey(region: RegionId, seed: number, index: number): string {
+  return `${region}:${seed}:${index}`;
+}
+
+export function occupancyOf(placed: PlacedBracket): Record<string, string> {
+  const occupancy: Record<string, string> = {};
+  for (const id of REGION_IDS) {
+    for (const slot of placed.regions[id].slots) {
+      if (slot.playIn) {
+        occupancy[occupantKey(id, slot.seed, 0)] = slot.playIn.teamIds[0];
+        occupancy[occupantKey(id, slot.seed, 1)] = slot.playIn.teamIds[1];
+      } else if (slot.teamId) {
+        occupancy[occupantKey(id, slot.seed, 0)] = slot.teamId;
+      }
+    }
+  }
+  return occupancy;
+}
+
+export function sameOccupancy(left: Record<string, string>, right: Record<string, string>): boolean {
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length) return false;
+  return keys.every((key) => left[key] === right[key]);
+}
+
+function sortedValues(occupancy: Record<string, string>): string {
+  return Object.keys(occupancy)
+    .sort()
+    .map((key) => occupancy[key])
+    .sort()
+    .join("|");
+}
+
+function isPermutation(baseline: Record<string, string>, occupancy: Record<string, string>): boolean {
+  const baseKeys = Object.keys(baseline).sort().join("|");
+  const nextKeys = Object.keys(occupancy).sort().join("|");
+  if (baseKeys !== nextKeys) return false;
+  return sortedValues(baseline) === sortedValues(occupancy);
+}
+
+export function swapOccupancy(
+  occupancy: Record<string, string>,
+  leftId: string,
+  rightId: string,
+): Record<string, string> {
+  if (leftId === rightId) return occupancy;
+  const left = occupancy[leftId];
+  const right = occupancy[rightId];
+  if (!left || !right) return occupancy;
+  return { ...occupancy, [leftId]: right, [rightId]: left };
+}
+
+function trueSeedOf(row: CbbFieldTeam | undefined, fallback: number): number {
+  return row ? trueSeed(row) : fallback;
+}
+
+/**
+ * Re-seat teams onto the existing first-round / Opening Round slots.
+ * Seed numbers stay on the slots; true seeds and roles follow the teams.
+ * Invalid maps (wrong keys or a different set of teams) are ignored.
+ */
+export function applyOccupancy(
+  placed: PlacedBracket,
+  occupancy: Record<string, string> | null | undefined,
+  field: CbbFieldTeam[] = [],
+): PlacedBracket {
+  const baseline = occupancyOf(placed);
+  if (!occupancy || sameOccupancy(baseline, occupancy)) return placed;
+  if (!isPermutation(baseline, occupancy)) return placed;
+
+  const meta = new Map(field.map((row) => [row.teamId, row]));
+  const openingRound: PlayInGame[] = [];
+  const regions = {} as Record<RegionId, RegionBracket>;
+
+  for (const id of REGION_IDS) {
+    const prev = placed.regions[id];
+    const slots = prev.slots.map((slot) => {
+      if (slot.playIn) {
+        const leftId = occupancy[occupantKey(id, slot.seed, 0)] ?? slot.playIn.teamIds[0];
+        const rightId = occupancy[occupantKey(id, slot.seed, 1)] ?? slot.playIn.teamIds[1];
+        const playIn: PlayInGame = {
+          teamIds: [leftId, rightId],
+          seed: slot.seed,
+          region: id,
+        };
+        openingRound.push(playIn);
+        return {
+          ...slot,
+          teamId: null,
+          playIn,
+          role: meta.get(leftId)?.role ?? slot.role,
+          trueSeeds: [
+            trueSeedOf(meta.get(leftId), slot.trueSeeds[0] ?? 0),
+            trueSeedOf(meta.get(rightId), slot.trueSeeds[1] ?? 0),
+          ],
+        };
+      }
+      if (slot.teamId) {
+        const teamId = occupancy[occupantKey(id, slot.seed, 0)] ?? slot.teamId;
+        const row = meta.get(teamId);
+        return {
+          ...slot,
+          teamId,
+          playIn: null,
+          role: row?.role ?? slot.role,
+          trueSeeds: [trueSeedOf(row, slot.trueSeeds[0] ?? 0)],
+        };
+      }
+      return slot;
+    });
+    const trueSeedSum = [1, 2, 3, 4].reduce((sum, seed) => {
+      const occupant = slots.find((slot) => slot.seed === seed);
+      return sum + (occupant?.trueSeeds[0] ?? 0);
+    }, 0);
+    regions[id] = { ...prev, slots, trueSeedSum };
+  }
+
+  return {
+    ...placed,
+    regions,
+    openingRound,
+    playInCount: openingRound.length,
+  };
+}
+
+export function occupancyChanged(autoPlaced: PlacedBracket, occupancy: Record<string, string> | null | undefined): boolean {
+  if (!occupancy) return false;
+  return !sameOccupancy(occupancyOf(autoPlaced), occupancy);
+}
