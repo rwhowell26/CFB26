@@ -16,6 +16,9 @@
 # next.js
 /.next/
 /out/
+gophers-dynasty/.next/
+gophers-dynasty/out/
+gophers-dynasty/node_modules/
 
 # production
 /build
