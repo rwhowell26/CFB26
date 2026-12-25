@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useOpenCbbTeam } from "@/components/CbbTeamResume";
 import { TeamLogo } from "@/components/TeamLogo";
 import { rankCbbConferences } from "@/lib/cbb-conference-rank";
 import { formatRank, formatRecord, overallAverage } from "@/lib/cbb-metrics";
@@ -13,6 +14,7 @@ type Props = {
 
 export function CbbConferencesTab({ teams, metrics }: Props) {
   const [openName, setOpenName] = useState<string | null>(null);
+  const onOpenTeam = useOpenCbbTeam();
   const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
   const rows = useMemo(
     () => rankCbbConferences(teams, teamsById, metrics),
@@ -61,12 +63,18 @@ export function CbbConferencesTab({ teams, metrics }: Props) {
                     const team = teamsById.get(teamId);
                     if (!team) return null;
                     return (
-                      <li key={teamId} className="cbb-scurve-row cbb-conf-team">
-                        <span className="cbb-scurve-rank">{index + 1}</span>
-                        <TeamLogo team={team} />
-                        <strong>{team.shortName}</strong>
-                        <span className="cbb-scurve-meta">{formatRecord(team.wins, team.losses)}</span>
-                        <span className="cbb-scurve-avg">{formatRank(overallAverage(metrics.get(teamId)), 1)}</span>
+                      <li key={teamId}>
+                        <button
+                          type="button"
+                          className="cbb-scurve-row cbb-conf-team is-openable"
+                          onClick={() => onOpenTeam?.(team.id)}
+                        >
+                          <span className="cbb-scurve-rank">{index + 1}</span>
+                          <TeamLogo team={team} />
+                          <strong>{team.shortName}</strong>
+                          <span className="cbb-scurve-meta">{formatRecord(team.wins, team.losses)}</span>
+                          <span className="cbb-scurve-avg">{formatRank(overallAverage(metrics.get(teamId)), 1)}</span>
+                        </button>
                       </li>
                     );
                   })}

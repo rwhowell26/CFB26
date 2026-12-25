@@ -2730,18 +2730,38 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
   grid-row: 1 / span 11;
 }
 
-.cbb-compare-head > .team-logo {
+.cbb-compare-head > .team-logo,
+.cbb-compare-open .team-logo {
   width: 4.1rem;
   height: 4.1rem;
   background: transparent;
   box-shadow: none;
 }
 
-.cbb-compare-head > strong {
+.cbb-compare-open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.cbb-compare-head > strong,
+.cbb-compare-open strong {
   display: block;
   font-family: var(--font-display), "Barlow Condensed", sans-serif;
   font-size: 1.7rem;
   line-height: 1.05;
+}
+
+.cbb-compare-open:hover strong,
+.cbb-compare-open:focus-visible strong {
+  text-decoration: underline;
 }
 
 .cbb-compare-head p {
@@ -2927,6 +2947,27 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
   font-size: 0.78rem;
 }
 
+.cbb-quad-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.12rem 0.45rem;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cbb-quad-btn:hover,
+.cbb-quad-btn:focus-visible {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.cbb-quad-btn.is-selected {
+  background: color-mix(in srgb, currentColor 28%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
+}
+
 .cbb-compare-mid-spacer {
   min-height: 0;
 }
@@ -2999,6 +3040,83 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
   margin: 0;
   font-size: 0.75rem;
   opacity: 0.75;
+}
+
+.cbb-resume-card {
+  width: min(720px, 100%);
+}
+
+.cbb-resume-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin: 0 0 0.65rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.cbb-resume-card .cbb-quads {
+  margin-bottom: 0.45rem;
+}
+
+.cbb-resume-filter {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cbb-resume-games {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(50vh, 28rem);
+  overflow: auto;
+}
+
+.cbb-resume-game {
+  display: grid;
+  grid-template-columns: 3.6rem 1.1rem minmax(0, 1fr) 1.5rem auto;
+  gap: 0.3rem;
+  align-items: baseline;
+  padding: 0.22rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.82rem;
+}
+
+.cbb-resume-date,
+.cbb-resume-loc,
+.cbb-resume-quad {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.cbb-resume-opp {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cbb-resume-score {
+  white-space: nowrap;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.cbb-resume-game.result-w .cbb-resume-score {
+  color: var(--win);
+}
+
+.cbb-resume-game.result-l .cbb-resume-score {
+  color: var(--loss);
+}
+
+.cbb-resume-game.is-upcoming {
+  opacity: 0.8;
 }
 
 .cbb-projection {
@@ -3107,6 +3225,25 @@ body:has(.cbb-mode.is-scrub) .sport-bar {
   align-items: center;
   padding: 0.2rem 0.35rem;
   border-radius: 8px;
+}
+
+button.cbb-scurve-row {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cbb-scurve-row.is-openable {
+  cursor: pointer;
+}
+
+.cbb-scurve-row.is-openable:hover,
+.cbb-scurve-row.is-openable:focus-visible {
+  box-shadow: inset 0 0 0 1px rgba(31, 107, 69, 0.38);
 }
 
 .cbb-scurve-row.at-large {

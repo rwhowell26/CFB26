@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useOpenCbbTeam } from "@/components/CbbTeamResume";
 import { TeamLogo } from "@/components/TeamLogo";
 import { assignField, bestTeamByConference } from "@/lib/cbb-bracket";
 import {
@@ -78,6 +79,7 @@ export function ContentionTab({
   eliminatedIds = [],
   onApprovedIds,
 }: Props) {
+  const onOpenTeam = useOpenCbbTeam();
   const teamsById = useMemo(() => new Map(teams.map((team) => [team.id, team])), [teams]);
   const assignment = useMemo(() => {
     if (!snapshot) return null;
@@ -234,13 +236,29 @@ export function ContentionTab({
                     return (
                       <li key={row.teamId}>
                         <div
-                          className={`cbb-scurve-row cbb-cont-row${row.reasons.includes("field") ? " at-large" : ""}${
+                          className={`cbb-scurve-row cbb-cont-row${onOpenTeam ? " is-openable" : ""}${
+                            row.reasons.includes("field") ? " at-large" : ""
+                          }${
                             row.reasons.includes("first-four-out") || row.reasons.includes("next-four-out")
                               ? " bubble"
                               : ""
                           }${move?.kind === "add" ? " is-pending-add" : ""}${
                             move?.kind === "drop" ? " is-pending-drop" : ""
                           }`}
+                          role={onOpenTeam ? "button" : undefined}
+                          tabIndex={onOpenTeam ? 0 : undefined}
+                          onClick={onOpenTeam ? () => onOpenTeam(team.id) : undefined}
+                          onKeyDown={
+                            onOpenTeam
+                              ? (event) => {
+                                  if (event.key === "Enter" || event.key === " ") {
+                                    event.preventDefault();
+                                    onOpenTeam(team.id);
+                                  }
+                                }
+                              : undefined
+                          }
+                          aria-label={onOpenTeam ? `${team.shortName} resume` : undefined}
                         >
                           <span className="cbb-scurve-rank">{index + 1}</span>
                           <TeamLogo team={team} />
@@ -266,7 +284,10 @@ export function ContentionTab({
                               <button
                                 type="button"
                                 className={move.kind === "add" ? "primary-btn" : "ghost-btn"}
-                                onClick={() => approve(move)}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  approve(move);
+                                }}
                               >
                                 {move.kind === "add" ? "Add" : "Drop"}
                               </button>

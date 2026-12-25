@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { CbbCompareCard } from "@/components/CbbCompareCard";
+import { useOpenCbbTeam } from "@/components/CbbTeamResume";
 import { TeamLogo } from "@/components/TeamLogo";
 import {
   assignField,
@@ -80,12 +81,28 @@ function TeamRow({
   current?: boolean;
 }) {
   const bandMark = rankLabel === "F4O" || rankLabel === "N4O";
+  const onOpenTeam = useOpenCbbTeam();
+  const openResume = () => onOpenTeam?.(team.id);
   return (
     <li
       data-current={current ? "true" : undefined}
       className={`cbb-scurve-row${role === "auto-bid" ? " auto" : role === "at-large" ? " at-large" : ""}${
         playIn ? " play-in" : ""
-      }${current ? " is-current" : ""}`}
+      }${current ? " is-current" : ""}${onOpenTeam ? " is-openable" : ""}`}
+      role={onOpenTeam ? "button" : undefined}
+      tabIndex={onOpenTeam ? 0 : undefined}
+      onClick={onOpenTeam ? openResume : undefined}
+      onKeyDown={
+        onOpenTeam
+          ? (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openResume();
+              }
+            }
+          : undefined
+      }
+      aria-label={onOpenTeam ? `${team.shortName} resume` : undefined}
     >
       <span className={`cbb-scurve-rank${bandMark ? " is-band" : ""}`}>{rankLabel}</span>
       <span className="cbb-scurve-idx">#{rank}</span>

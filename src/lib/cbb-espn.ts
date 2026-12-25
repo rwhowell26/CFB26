@@ -181,8 +181,17 @@ function mapCbbStatus(
   return "scheduled";
 }
 
+function competitorName(team?: {
+  displayName?: string;
+  shortDisplayName?: string;
+  abbreviation?: string;
+}): string | null {
+  const name = team?.shortDisplayName || team?.displayName || team?.abbreviation;
+  return name ? String(name) : null;
+}
+
 async function fetchOneCbbSchedule(teamId: string, year: number): Promise<CbbPlayedGame[]> {
-  return cachedFetch(`cbb-schedule-${year}-${teamId}`, 5 * 60 * 1000, async () => {
+  return cachedFetch(`cbb-schedule-${year}-${teamId}-v2`, 5 * 60 * 1000, async () => {
     const data = await getJson<{
       events?: Array<{
         id?: string;
@@ -191,11 +200,17 @@ async function fetchOneCbbSchedule(teamId: string, year: number): Promise<CbbPla
           id?: string;
           date?: string;
           status?: { type?: { name?: string; state?: string; completed?: boolean } };
+          neutralSite?: boolean;
           competitors?: Array<{
             homeAway?: string;
             winner?: boolean;
             score?: unknown;
-            team?: { id?: string };
+            team?: {
+              id?: string;
+              displayName?: string;
+              shortDisplayName?: string;
+              abbreviation?: string;
+            };
           }>;
         }>;
       }>;
@@ -237,6 +252,11 @@ async function fetchOneCbbSchedule(teamId: string, year: number): Promise<CbbPla
             : typeof competition?.date === "string"
               ? competition.date
               : null,
+        neutralSite: Boolean(competition?.neutralSite),
+        homeScore: competitorScore(home.score),
+        awayScore: competitorScore(away.score),
+        homeName: competitorName(home.team),
+        awayName: competitorName(away.team),
       });
     }
     return games;

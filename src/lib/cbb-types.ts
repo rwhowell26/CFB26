@@ -12,7 +12,15 @@ export type CbbPlayedGame = {
   winnerId: string | null;
   status: "scheduled" | "in_progress" | "final";
   date?: string | null;
+  neutralSite?: boolean;
+  homeScore?: number | null;
+  awayScore?: number | null;
+  homeName?: string | null;
+  awayName?: string | null;
 };
+
+export type CbbGameLocation = "home" | "away" | "neutral";
+export type CbbQuad = 1 | 2 | 3 | 4;
 
 export type CbbFieldResult = {
   opponentId: string;

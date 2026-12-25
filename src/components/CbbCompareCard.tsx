@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CbbQuadButtons, useOpenCbbTeam } from "@/components/CbbTeamResume";
 import { TeamLogo } from "@/components/TeamLogo";
 import { fieldResultsForTeam, spotLabel, type FieldAssignment } from "@/lib/cbb-bracket";
 import {
-  formatQuad,
   formatRank,
   formatRankAdvantage,
   formatRecord,
@@ -102,6 +102,7 @@ export function CbbCompareCard({
   onPickLeft,
   onPickRight,
 }: Props) {
+  const onOpenTeam = useOpenCbbTeam();
   const [games, setGames] = useState<CbbPlayedGame[]>([]);
   const leftColors = compareColumnColors(left.color, left.alternateColor);
   const rightColors = compareColumnColors(right.color, right.alternateColor);
@@ -117,7 +118,6 @@ export function CbbCompareCard({
 
   useEffect(() => {
     const controller = new AbortController();
-    setGames([]);
     fetch(`/api/cbb/schedule?ids=${encodeURIComponent(`${left.id},${right.id}`)}`, {
       cache: "no-store",
       signal: controller.signal,
@@ -152,7 +152,7 @@ export function CbbCompareCard({
 
   return (
     <div className="cbb-compare-board">
-      <button type="button" className="cbb-compare-col left" style={leftColors} onClick={onPickLeft}>
+      <div className="cbb-compare-col left" style={leftColors} onClick={onPickLeft}>
         <header className="cbb-compare-head">
           <p className="cbb-compare-role">{leftRole}</p>
           <p
@@ -167,8 +167,18 @@ export function CbbCompareCard({
               {leftSpot.band !== "out" ? <em>#{leftSpot.rank}</em> : null}
             </span>
           </p>
-          <TeamLogo team={left} className="lg" onFill={leftColors.background} />
-          <strong>{left.shortName}</strong>
+          <button
+            type="button"
+            className="cbb-compare-open"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenTeam?.(left.id);
+            }}
+            aria-label={`${left.shortName} resume`}
+          >
+            <TeamLogo team={left} className="lg" onFill={leftColors.background} />
+            <strong>{left.shortName}</strong>
+          </button>
           <p>{formatRecord(left.wins, left.losses)}</p>
           <ResumeFieldList results={leftResume} teamsById={teamsById} />
         </header>
@@ -183,13 +193,8 @@ export function CbbCompareCard({
             {formatRank(row.left, row.avg ? 1 : 0)}
           </span>
         ))}
-        <div className="cbb-quads">
-          <span>Q1 {formatQuad(leftMetrics.quad1)}</span>
-          <span>Q2 {formatQuad(leftMetrics.quad2)}</span>
-          <span>Q3 {formatQuad(leftMetrics.quad3)}</span>
-          <span>Q4 {formatQuad(leftMetrics.quad4)}</span>
-        </div>
-      </button>
+        <CbbQuadButtons metrics={leftMetrics} teamName={left.shortName} onSelect={(quad) => onOpenTeam?.(left.id, quad)} />
+      </div>
 
       <div className="cbb-compare-mid">
         <div
@@ -225,7 +230,7 @@ export function CbbCompareCard({
         <div className="cbb-compare-mid-spacer" />
       </div>
 
-      <button type="button" className="cbb-compare-col right" style={rightColors} onClick={onPickRight}>
+      <div className="cbb-compare-col right" style={rightColors} onClick={onPickRight}>
         <header className="cbb-compare-head">
           <p className="cbb-compare-role">{rightRole}</p>
           <p
@@ -240,8 +245,18 @@ export function CbbCompareCard({
               {rightSpot.band !== "out" ? <em>#{rightSpot.rank}</em> : null}
             </span>
           </p>
-          <TeamLogo team={right} className="lg" onFill={rightColors.background} />
-          <strong>{right.shortName}</strong>
+          <button
+            type="button"
+            className="cbb-compare-open"
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenTeam?.(right.id);
+            }}
+            aria-label={`${right.shortName} resume`}
+          >
+            <TeamLogo team={right} className="lg" onFill={rightColors.background} />
+            <strong>{right.shortName}</strong>
+          </button>
           <p>{formatRecord(right.wins, right.losses)}</p>
           <ResumeFieldList results={rightResume} teamsById={teamsById} />
         </header>
@@ -256,13 +271,12 @@ export function CbbCompareCard({
             {formatRank(row.right, row.avg ? 1 : 0)}
           </span>
         ))}
-        <div className="cbb-quads">
-          <span>Q1 {formatQuad(rightMetrics.quad1)}</span>
-          <span>Q2 {formatQuad(rightMetrics.quad2)}</span>
-          <span>Q3 {formatQuad(rightMetrics.quad3)}</span>
-          <span>Q4 {formatQuad(rightMetrics.quad4)}</span>
-        </div>
-      </button>
+        <CbbQuadButtons
+          metrics={rightMetrics}
+          teamName={right.shortName}
+          onSelect={(quad) => onOpenTeam?.(right.id, quad)}
+        />
+      </div>
     </div>
   );
 }
