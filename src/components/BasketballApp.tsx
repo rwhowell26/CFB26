@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BracketologyTab } from "@/components/BracketologyTab";
 import { BracketTab } from "@/components/BracketTab";
 import { CbbConferencesTab } from "@/components/CbbConferencesTab";
+import { CbbTeamClickProvider, CbbTeamResume } from "@/components/CbbTeamResume";
 import { ContentionTab } from "@/components/ContentionTab";
 import { EliminatorTab } from "@/components/EliminatorTab";
 import { CBB_SEASON_LABEL, CBB_SEASON_YEAR, FIELD_SIZE, PLAY_IN_GAMES, PLAY_IN_TEAMS } from "@/lib/cbb-season";
@@ -13,7 +14,7 @@ import {
   latestSnapshot,
   useCbbStore,
 } from "@/lib/cbb-storage";
-import type { CbbDraft, CbbSnapshot, CbbTeam, CbbTeamMetrics } from "@/lib/cbb-types";
+import type { CbbDraft, CbbQuad, CbbSnapshot, CbbTeam, CbbTeamMetrics } from "@/lib/cbb-types";
 
 type Payload = {
   season: number;
@@ -32,6 +33,8 @@ export function BasketballApp() {
   const [tab, setTab] = useState<
     "bracketology" | "contention" | "bracket" | "eliminator" | "conferences"
   >("bracketology");
+  const [resumeTeamId, setResumeTeamId] = useState<string | null>(null);
+  const [resumeQuad, setResumeQuad] = useState<CbbQuad | null>(null);
 
   useEffect(() => {
     hydrateCbbStoreFromLocalStorage();
@@ -81,6 +84,18 @@ export function BasketballApp() {
     }
     return map;
   }, [data, teams]);
+  const teamsById = useMemo(
+    () => new Map((data?.teams ?? []).map((team) => [team.id, team])),
+    [data],
+  );
+  const openTeam = useCallback((teamId: string, quad?: CbbQuad) => {
+    setResumeTeamId(teamId);
+    setResumeQuad(quad ?? null);
+  }, []);
+  const closeResume = useCallback(() => {
+    setResumeTeamId(null);
+    setResumeQuad(null);
+  }, []);
 
   const patchStore = (next: {
     snapshots?: CbbSnapshot[];
@@ -123,13 +138,15 @@ export function BasketballApp() {
   }
 
   const latest = latestSnapshot(store);
+  const resumeTeam = resumeTeamId ? teamsById.get(resumeTeamId) ?? null : null;
 
   return (
-    <div
-      className={`app-shell cbb-mode${store.draft && tab === "bracketology" ? " is-scrub" : ""}${
-        tab === "bracket" ? " is-bracket" : ""
-      }`}
-    >
+    <CbbTeamClickProvider onOpenTeam={openTeam}>
+      <div
+        className={`app-shell cbb-mode${store.draft && tab === "bracketology" ? " is-scrub" : ""}${
+          tab === "bracket" ? " is-bracket" : ""
+        }`}
+      >
       <header className="topbar">
         <div className="brand-block">
           <p className="brand">CBB{String(CBB_SEASON_YEAR).slice(2)}</p>
@@ -239,6 +256,19 @@ export function BasketballApp() {
           onStoreChange={patchStore}
         />
       )}
-    </div>
+        {resumeTeam ? (
+          <CbbTeamResume
+            key={resumeTeam.id}
+            team={resumeTeam}
+            metrics={metrics.get(resumeTeam.id) ?? emptyMetrics(resumeTeam.id)}
+            teamsById={teamsById}
+            metricsById={metrics}
+            selectedQuad={resumeQuad}
+            onSelectQuad={setResumeQuad}
+            onClose={closeResume}
+          />
+        ) : null}
+      </div>
+    </CbbTeamClickProvider>
   );
 }
