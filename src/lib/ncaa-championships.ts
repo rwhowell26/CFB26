@@ -443,7 +443,7 @@ export const NCAA_BIGTEN_BOARD: NcaaBoard = makeBoard(
   {
     headline: "Big Ten championships",
     taglineLead: "Conference titles from the Big Ten board",
-    era: "1896 to now",
+    era: "1895 to now",
     titlesNoun: "Big Ten titles",
     chartAria: "Big Ten championships by year",
     leadersAria: "All-time Big Ten title leaders",

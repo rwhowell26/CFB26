@@ -80,8 +80,12 @@ test("Big Ten board keeps conference sports with empty champion cells", () => {
   assert.ok(NCAA_BIGTEN_SPORTS.some((sport) => sport.id === "Volleyball"));
   assert.ok(NCAA_BIGTEN_SPORTS.some((sport) => sport.id === "M Hockey"));
   assert.ok(NCAA_BIGTEN_SPORTS.some((sport) => sport.id === "Field Hockey"));
-  assert.equal(NCAA_BIGTEN_BOARD.years[0], "1896-97");
+  assert.equal(NCAA_BIGTEN_BOARD.copy.era, "1895 to now");
+  assert.equal(NCAA_BIGTEN_BOARD.years[0], "1895-96");
+  assert.ok(NCAA_BIGTEN_BOARD.years.includes("1895-96"));
+  assert.ok(NCAA_BIGTEN_BOARD.years.includes("1896-97"));
   assert.equal(NCAA_BIGTEN_BOARD.years.at(-1), "2028-29");
+  assert.equal(titleCell("Football", "1895-96", null, null, NCAA_BIGTEN_BOARD).kind, "empty");
   for (const sport of NCAA_BIGTEN_SPORTS) {
     for (const year of NCAA_BIGTEN_BOARD.years) {
       const cell = titleCell(sport.id, year, null, null, NCAA_BIGTEN_BOARD);
