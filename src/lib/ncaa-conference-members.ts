@@ -8,8 +8,8 @@ import { schoolByName, type NcaaSchool } from "./ncaa-schools";
  * Sources:
  * - Current 2024– members for ACC / SEC / Big 12 / Big Ten.
  * - Former full members (Maryland in the ACC, Nebraska in the Big 12,
- *   Georgia Tech / Tulane in the SEC, Chicago / Drake / Iowa State in
- *   the Big Ten, …).
+ *   Georgia Tech / Tulane in the SEC, Butler / Chicago / Drake /
+ *   Iowa State in the Big Ten, …).
  * - Unique champion names from the Numbers ACC and SEC sheets and the
  *   Wikipedia Big 12 / Big Ten conference-champion lists, captured in
  *   commit d5f6cc6 before those boards were cleared for Reed to fill.
@@ -89,6 +89,7 @@ const BIG12_EVER_MEMBERS = [
 ] as const;
 
 const BIGTEN_EVER_MEMBERS = [
+  "Butler",
   "Chicago",
   "Drake",
   "Illinois",
