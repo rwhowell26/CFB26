@@ -75,14 +75,16 @@ test("Big 12 picker includes Nebraska and Cincinnati, not Michigan", () => {
   assert.ok(searchSchools("neb", pool).some((school) => school.id === requireId("Nebraska")));
 });
 
-test("Big Ten picker includes Butler, Chicago, Drake, Iowa State, USC, and Johns Hopkins", () => {
+test("Big Ten picker includes Butler, California, Chicago, Drake, Iowa State, Missouri, USC, and Johns Hopkins", () => {
   const pool = conferencePickerPool("bigten");
   assert.ok(pool);
   const bigten = ids("bigten");
   assert.ok(bigten.has(requireId("Butler")));
+  assert.ok(bigten.has(requireId("California")));
   assert.ok(bigten.has(requireId("Chicago")));
   assert.ok(bigten.has(requireId("Drake")));
   assert.ok(bigten.has(requireId("Iowa State")));
+  assert.ok(bigten.has(requireId("Missouri")));
   assert.ok(bigten.has(requireId("USC")));
   assert.ok(bigten.has(requireId("Johns Hopkins")));
   assert.ok(bigten.has(requireId("Maryland")));
@@ -91,6 +93,8 @@ test("Big Ten picker includes Butler, Chicago, Drake, Iowa State, USC, and Johns
   assert.equal(searchSchools("alabama", pool).length, 0);
   assert.ok(searchSchools("hopkins", pool).some((school) => school.id === requireId("Johns Hopkins")));
   assert.ok(searchSchools("butler", pool).some((school) => school.id === requireId("Butler")));
+  assert.ok(searchSchools("california", pool).some((school) => school.id === requireId("California")));
   assert.ok(searchSchools("drake", pool).some((school) => school.id === requireId("Drake")));
   assert.ok(searchSchools("iowa st", pool).some((school) => school.id === requireId("Iowa State")));
+  assert.ok(searchSchools("missouri", pool).some((school) => school.id === requireId("Missouri")));
 });
