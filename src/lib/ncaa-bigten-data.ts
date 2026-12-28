@@ -214,6 +214,7 @@ export const NCAA_BIGTEN_DATA: NcaaNationalFile = {
       "id": "1889",
       "label": "1890s",
       "years": [
+        "1895-96",
         "1896-97",
         "1897-98",
         "1898-99"
